@@ -37,8 +37,8 @@ class Manager {
 	 * Constructor. Initializes modules and core hooks.
 	 */
 	private function __construct() {
-		// Internationalization
-		add_action( 'init', [ $this, 'load_textdomain' ] );
+		// Internationalization (WP 6.6+ JIT translation directory resolution)
+		add_filter( 'lang_dir_for_domain', [ $this, 'filter_lang_dir_for_domain' ], 10, 2 );
 
 		// REST API Routes
 		add_action( 'rest_api_init', [ '\HA_BPMN\Rest', 'register_routes' ] );
@@ -53,19 +53,16 @@ class Manager {
 	}
 
 	/**
-	 * Load plugin textdomain for i18n.
+	 * Point WordPress's JIT translation loader to the bundled languages directory.
+	 *
+	 * @param string|false $path   Current language directory path.
+	 * @param string       $domain Text domain being loaded.
+	 * @return string|false
 	 */
-	public function load_textdomain() {
-		$rel_path = dirname( plugin_basename( HA_BPMN_FILE ) ) . '/languages';
-		if ( defined( 'WP_PLUGIN_DIR' ) && ! is_dir( WP_PLUGIN_DIR . '/' . $rel_path ) && is_dir( HA_BPMN_PATH . 'languages' ) ) {
-			$rel_path = dirname( plugin_basename( HA_BPMN_PATH . 'ha-bpmn-manager.php' ) ) . '/languages';
+	public function filter_lang_dir_for_domain( $path, $domain ) {
+		if ( 'ha-bpmn-manager' === $domain ) {
+			return trailingslashit( HA_BPMN_PATH ) . 'languages/';
 		}
-
-		// phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- Required for self-hosted GitHub distributions outside WordPress.org.
-		load_plugin_textdomain(
-			'ha-bpmn-manager',
-			false,
-			$rel_path
-		);
+		return $path;
 	}
 }

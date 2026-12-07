@@ -13,6 +13,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: HA-BPMN-Manager i18n Toolkit\n"
+""
 
 msgid "Continue in BPMN Studio ▶"
 msgstr "Continue in BPMN Studio ▶"
@@ -1009,4 +1010,19 @@ msgstr "ᚢᚾᛒᛖᚲᚨᚾᚾᛏ"
 
 msgid "Nach Updates suchen"
 msgstr "Nach Updates suchen"
+
+msgid "Create from copy"
+msgstr "Create from copy"
+
+msgid "Create a new BPMN diagram from a copy of \"%s\""
+msgstr "Create a new BPMN diagram from a copy of \"%s\""
+
+msgid "BPMN diagram not found."
+msgstr "BPMN diagram not found."
+
+msgid "%s (Copy)"
+msgstr "%s (Copy)"
+
+msgid "New BPMN diagram created as a draft from copy."
+msgstr "New BPMN diagram created as a draft from copy."
 

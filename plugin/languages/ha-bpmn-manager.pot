@@ -1502,3 +1502,25 @@ msgstr ""
 #: plugin/includes/class-ha-bpmn-updater.php:221
 msgid "Nach Updates suchen"
 msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Create from copy"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+#, php-format
+msgid "Create a new BPMN diagram from a copy of \"%s\""
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "BPMN diagram not found."
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+#, php-format
+msgid "%s (Copy)"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "New BPMN diagram created as a draft from copy."
+msgstr ""

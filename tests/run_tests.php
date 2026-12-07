@@ -597,6 +597,91 @@ namespace {
 		}
 	}
 
+	if ( ! class_exists( 'WP_Error' ) ) {
+		class WP_Error {
+			private string $code;
+			private string $message;
+			public function __construct( $code = '', $message = '' ) {
+				$this->code    = (string) $code;
+				$this->message = (string) $message;
+			}
+			public function get_error_code(): string {
+				return $this->code;
+			}
+			public function get_error_message(): string {
+				return $this->message;
+			}
+		}
+	}
+
+	if ( ! function_exists( 'is_wp_error' ) ) {
+		function is_wp_error( $thing ): bool {
+			return $thing instanceof \WP_Error;
+		}
+	}
+
+	if ( ! function_exists( 'wp_slash' ) ) {
+		function wp_slash( $value ) {
+			return is_string( $value ) ? addslashes( $value ) : $value;
+		}
+	}
+
+	if ( ! function_exists( 'wp_unslash' ) ) {
+		function wp_unslash( $value ) {
+			return is_string( $value ) ? stripslashes( $value ) : $value;
+		}
+	}
+
+	if ( ! function_exists( 'wp_insert_post' ) ) {
+		function wp_insert_post( $postarr, $wp_error = false ) {
+			static $next_id = 5000;
+			$id = $next_id++;
+			$GLOBALS['wp_test_posts'][ $id ] = (object) [
+				'ID'           => $id,
+				'post_title'   => (string) ( $postarr['post_title'] ?? '' ),
+				'post_content' => wp_unslash( (string) ( $postarr['post_content'] ?? '' ) ),
+				'post_type'    => (string) ( $postarr['post_type'] ?? 'post' ),
+				'post_status'  => (string) ( $postarr['post_status'] ?? 'draft' ),
+				'post_author'  => (int) ( $postarr['post_author'] ?? 1 ),
+			];
+			return $id;
+		}
+	}
+
+	if ( ! function_exists( 'update_post_meta' ) ) {
+		function update_post_meta( $post_id, $meta_key, $meta_value ) {
+			$GLOBALS['wp_test_post_meta'][ (int) $post_id ][ $meta_key ] = $meta_value;
+			return true;
+		}
+	}
+
+	if ( ! function_exists( 'get_permalink' ) ) {
+		function get_permalink( $post = 0 ): string {
+			$id = is_object( $post ) ? (int) ( $post->ID ?? 0 ) : (int) $post;
+			return 'https://example.com/?p=' . $id;
+		}
+	}
+
+	if ( ! function_exists( 'is_object_in_taxonomy' ) ) {
+		function is_object_in_taxonomy( $object_type, $taxonomy ): bool {
+			return in_array( $taxonomy, [ 'category', 'post_tag' ], true );
+		}
+	}
+
+	if ( ! function_exists( 'wp_get_object_terms' ) ) {
+		function wp_get_object_terms( $object_ids, $taxonomies, $args = [] ): array {
+			$id = (int) $object_ids;
+			return $GLOBALS['wp_test_terms'][ $id ][ (string) $taxonomies ] ?? [];
+		}
+	}
+
+	if ( ! function_exists( 'wp_set_object_terms' ) ) {
+		function wp_set_object_terms( $object_id, $terms, $taxonomy, $append = false ) {
+			$GLOBALS['wp_test_terms'][ (int) $object_id ][ (string) $taxonomy ] = (array) $terms;
+			return (array) $terms;
+		}
+	}
+
 	if ( ! function_exists( 'register_activation_hook' ) ) {
 		function register_activation_hook( $file, $callback ) {}
 	}
@@ -659,6 +744,7 @@ namespace HA_BPMN\Tests {
 			$this->testLocalizationIntegrity();
 			$this->testUpdaterAndContentsRewriting();
 			$this->testSecurityAndIntegrity();
+			$this->testDuplicateDiagramAndJitI18n();
 
 			echo "\n\033[36m---------------------------------------------------\033[0m\n";
 			if ( $this->failed === 0 ) {
@@ -1130,6 +1216,76 @@ namespace HA_BPMN\Tests {
 			$this->assert( file_exists( $this->rootDir . '/uninstall.php' ), "Root uninstall.php exists" );
 			$this->assert( strpos( $rootUninstall, '/plugin/uninstall.php' ) !== false, "Root uninstall.php forwards to plugin/uninstall.php" );
 			$this->assert( strpos( $pluginUninstall, 'ha_bpmn_diagram' ) === false && strpos( $pluginUninstall, "'bpmnm'" ) !== false, "plugin/uninstall.php targets 'bpmnm' CPT instead of non-existent ha_bpmn_diagram" );
+		}
+
+		private function testDuplicateDiagramAndJitI18n(): void {
+			echo "\n\033[33m[13/13] Duplicate Diagram Action & WP 6.6+ JIT i18n\033[0m\n";
+
+			$cpt = \HA_BPMN\CPT::instance();
+			$mgr = \HA_BPMN\Manager::instance();
+
+			// 1. lang_dir_for_domain filter resolves bundled languages dir for ha-bpmn-manager only
+			$resolvedDir = $mgr->filter_lang_dir_for_domain( false, 'ha-bpmn-manager' );
+			$this->assert( is_string( $resolvedDir ) && substr( $resolvedDir, -10 ) === 'languages/', "filter_lang_dir_for_domain resolves bundled languages directory" );
+			$this->assertSame( '/other/path/', $mgr->filter_lang_dir_for_domain( '/other/path/', 'other-plugin' ), "filter_lang_dir_for_domain ignores unrelated text domains" );
+
+			// 2. Row actions include 'duplicate' only for non-trashed bpmnm posts
+			$pubPost = (object) [
+				'ID'          => 950,
+				'post_title'  => 'Source Flow',
+				'post_type'   => 'bpmnm',
+				'post_status' => 'publish',
+			];
+			$actions = $cpt->add_row_actions( [], $pubPost );
+			$this->assert( isset( $actions['duplicate'] ) && strpos( $actions['duplicate'], 'action=ha_bpmn_duplicate' ) !== false && strpos( $actions['duplicate'], 'Create from copy' ) !== false, "Row actions include 'Create from copy' link for bpmnm diagram" );
+
+			$trashedPost = (object) [
+				'ID'          => 951,
+				'post_title'  => 'Trashed Flow',
+				'post_type'   => 'bpmnm',
+				'post_status' => 'trash',
+			];
+			$trashedActions = $cpt->add_row_actions( [], $trashedPost );
+			$this->assert( ! isset( $trashedActions['duplicate'] ), "Row actions omit 'duplicate' for trashed diagram" );
+
+			// 3. duplicate_diagram copies JSON content (with escapes), sanitized SVG cache, and categories
+			$sourceContent = '{"xml":"<bpmn:definitions id=\\"D1\\"><bpmn:documentation>Line1\\\\nLine2</bpmn:documentation></bpmn:definitions>","overlays":null}';
+			$GLOBALS['wp_test_posts'][950] = (object) [
+				'ID'           => 950,
+				'post_title'   => 'Source Flow',
+				'post_content' => $sourceContent,
+				'post_type'    => 'bpmnm',
+				'post_status'  => 'publish',
+			];
+			$GLOBALS['wp_test_post_meta'][950]['_ha_bpmn_svg_cache'] = '<svg xmlns="http://www.w3.org/2000/svg"><script>bad()</script><rect width="10" height="10"/></svg>';
+			$GLOBALS['wp_test_terms'][950]['category'] = [ 7, 12 ];
+
+			$newId = $cpt->duplicate_diagram( 950 );
+			$this->assert( is_int( $newId ) && $newId >= 5000, "duplicate_diagram returns new draft post ID" );
+			$newPost = $GLOBALS['wp_test_posts'][ $newId ];
+			$this->assertSame( 'draft', $newPost->post_status, "Duplicated diagram starts as 'draft'" );
+			$this->assertSame( 'bpmnm', $newPost->post_type, "Duplicated diagram preserves 'bpmnm' post_type" );
+			$this->assertSame( 'Source Flow (Copy)', $newPost->post_title, "Duplicated diagram title has '(Copy)' suffix" );
+			$this->assertSame( $sourceContent, $newPost->post_content, "Duplicated diagram preserves JSON post_content incl. backslashes" );
+
+			$copiedSvg = $GLOBALS['wp_test_post_meta'][ $newId ]['_ha_bpmn_svg_cache'] ?? '';
+			$this->assert( strpos( $copiedSvg, '<rect' ) !== false && stripos( $copiedSvg, '<script' ) === false, "Duplicated SVG cache is sanitized and copied" );
+			$this->assertSame( [ 7, 12 ], $GLOBALS['wp_test_terms'][ $newId ]['category'] ?? [], "Duplicated diagram inherits category terms" );
+
+			// 4. duplicate_diagram rejects trashed/non-bpmnm posts and unauthorized users
+			$GLOBALS['wp_test_posts'][951] = $trashedPost;
+			$errTrash = $cpt->duplicate_diagram( 951 );
+			$this->assert( is_wp_error( $errTrash ) && 'ha_bpmn_not_found' === $errTrash->get_error_code(), "duplicate_diagram rejects trashed diagram" );
+
+			$oldCaps = $GLOBALS['wp_test_user_caps'];
+			$GLOBALS['wp_test_user_caps'] = [];
+			$errPerm = $cpt->duplicate_diagram( 950 );
+			$this->assert( is_wp_error( $errPerm ) && 'ha_bpmn_forbidden' === $errPerm->get_error_code(), "duplicate_diagram enforces edit_posts capability" );
+			$GLOBALS['wp_test_user_caps'] = $oldCaps;
+
+			// 5. German translation for 'Create from copy' exists in de_DE pack
+			$deTranslations = require $this->pluginDir . '/languages/ha-bpmn-manager-de_DE.l10n.php';
+			$this->assertSame( 'Aus Kopie neu erstellen', $deTranslations['messages']['Create from copy'] ?? '', "German translation pack translates 'Create from copy'" );
 		}
 	}
 

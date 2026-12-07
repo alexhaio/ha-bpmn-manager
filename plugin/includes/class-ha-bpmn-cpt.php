@@ -56,6 +56,8 @@ class CPT {
 		// AJAX Actions
 		add_action( 'wp_ajax_bpmn_export', [ $this, 'handle_export' ] );
 		add_action( 'wp_ajax_ha_bpmn_save_uninstall_setting', [ $this, 'ajax_save_uninstall_setting' ] );
+		add_action( 'admin_action_ha_bpmn_duplicate', [ $this, 'handle_duplicate_diagram' ] );
+		add_action( 'admin_notices', [ $this, 'render_duplicate_notice' ] );
 
 		// Admin Post List Columns & Row Actions
 		add_filter( 'manage_' . HA_BPMN_POST_TYPE . '_posts_columns', [ $this, 'add_custom_columns' ] );
@@ -1976,11 +1978,123 @@ class CPT {
 
 			$actions['export'] = '<a href="' . esc_url( $export_url ) . '">' . esc_html__( 'Export BPMN', 'ha-bpmn-manager' ) . '</a>';
 
+			if ( 'trash' !== $post->post_status && current_user_can( 'edit_posts' ) && current_user_can( 'read_post', $post->ID ) ) {
+				$duplicate_url = wp_nonce_url(
+					add_query_arg(
+						[
+							'action' => 'ha_bpmn_duplicate',
+							'post'   => $post->ID,
+						],
+						admin_url( 'admin.php' )
+					),
+					'ha_bpmn_duplicate_' . $post->ID
+				);
+
+				/* translators: %s: BPMN diagram title. */
+				$duplicate_aria = sprintf( __( 'Create a new BPMN diagram from a copy of "%s"', 'ha-bpmn-manager' ), $post->post_title );
+
+				$actions['duplicate'] = '<a href="' . esc_url( $duplicate_url ) . '" title="' . esc_attr( $duplicate_aria ) . '" aria-label="' . esc_attr( $duplicate_aria ) . '">' . esc_html__( 'Create from copy', 'ha-bpmn-manager' ) . '</a>';
+			}
+
 			if ( 'publish' === $post->post_status ) {
 				$actions['view'] = '<a href="' . esc_url( get_permalink( $post->ID ) ) . '" target="_blank">' . esc_html__( 'View in Frontend', 'ha-bpmn-manager' ) . '</a>';
 			}
 		}
 		return $actions;
+	}
+
+	/**
+	 * Creates a new draft BPMN diagram as a copy of an existing diagram.
+	 *
+	 * @param int $source_post_id Source diagram post ID.
+	 * @return int|\WP_Error New draft post ID on success, or WP_Error on failure.
+	 */
+	public function duplicate_diagram( $source_post_id ) {
+		$source_post_id = absint( $source_post_id );
+		$source_post    = $source_post_id ? get_post( $source_post_id ) : null;
+
+		if ( ! $source_post || HA_BPMN_POST_TYPE !== ( $source_post->post_type ?? '' ) || 'trash' === ( $source_post->post_status ?? '' ) ) {
+			return new \WP_Error( 'ha_bpmn_not_found', __( 'BPMN diagram not found.', 'ha-bpmn-manager' ) );
+		}
+
+		if ( ! current_user_can( 'edit_posts' ) || ! current_user_can( 'read_post', $source_post_id ) ) {
+			return new \WP_Error( 'ha_bpmn_forbidden', __( 'Permission denied.', 'ha-bpmn-manager' ) );
+		}
+
+		/* translators: %s: original BPMN diagram title. */
+		$new_title = sprintf( __( '%s (Copy)', 'ha-bpmn-manager' ), $source_post->post_title );
+
+		$new_post_id = wp_insert_post(
+			[
+				'post_type'    => HA_BPMN_POST_TYPE,
+				'post_status'  => 'draft',
+				'post_title'   => $new_title,
+				'post_content' => wp_slash( (string) $source_post->post_content ),
+				'post_author'  => get_current_user_id(),
+			],
+			true
+		);
+
+		if ( is_wp_error( $new_post_id ) ) {
+			return $new_post_id;
+		}
+
+		$cached_svg = self::sanitize_svg( get_post_meta( $source_post_id, '_ha_bpmn_svg_cache', true ) );
+		if ( '' !== $cached_svg ) {
+			update_post_meta( $new_post_id, '_ha_bpmn_svg_cache', $cached_svg );
+		}
+
+		foreach ( [ 'category', 'post_tag' ] as $taxonomy ) {
+			if ( function_exists( 'is_object_in_taxonomy' ) && is_object_in_taxonomy( HA_BPMN_POST_TYPE, $taxonomy ) ) {
+				$term_ids = wp_get_object_terms( $source_post_id, $taxonomy, [ 'fields' => 'ids' ] );
+				if ( ! is_wp_error( $term_ids ) && ! empty( $term_ids ) ) {
+					wp_set_object_terms( $new_post_id, array_map( 'intval', $term_ids ), $taxonomy );
+				}
+			}
+		}
+
+		return (int) $new_post_id;
+	}
+
+	/**
+	 * Handles admin action to duplicate a BPMN diagram and redirect to the new draft editor.
+	 */
+	public function handle_duplicate_diagram() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified immediately via check_admin_referer().
+		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		check_admin_referer( 'ha_bpmn_duplicate_' . $post_id );
+
+		$result = $this->duplicate_diagram( $post_id );
+		if ( is_wp_error( $result ) ) {
+			$status = ( 'ha_bpmn_forbidden' === $result->get_error_code() ) ? 403 : 404;
+			wp_die( esc_html( $result->get_error_message() ), '', [ 'response' => (int) $status ] );
+		}
+
+		$edit_url = add_query_arg(
+			[
+				'action'         => 'edit',
+				'post'           => $result,
+				'ha_bpmn_copied' => '1',
+			],
+			admin_url( 'post.php' )
+		);
+		wp_safe_redirect( $edit_url );
+		exit;
+	}
+
+	/**
+	 * Renders a confirmation notice in the editor after duplicating a diagram.
+	 */
+	public function render_duplicate_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only query flag after redirect.
+		if ( ! is_admin() || ! isset( $_GET['ha_bpmn_copied'] ) || '1' !== $_GET['ha_bpmn_copied'] ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || HA_BPMN_POST_TYPE !== $screen->post_type ) {
+			return;
+		}
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'New BPMN diagram created as a draft from copy.', 'ha-bpmn-manager' ) . '</p></div>';
 	}
 
 	/**

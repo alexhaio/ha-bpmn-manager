@@ -2,10 +2,10 @@
 Contributors: mystryx
 Tags: bpmn, bpmn 2.0, workflow, diagram, gutenberg
 Donate link: https://www.paypal.com/paypalme/edvhacker/6
-Requires at least: 5.8
+Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 4.9.1
+Stable tag: 4.10.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -36,7 +36,7 @@ Whether you are managing ISO 9001 quality management (QM) procedures, operationa
 
 == Installation ==
 
-1. Download `ha-bpmn-manager-v4.9.1.zip` from the release page.
+1. Download `ha-bpmn-manager-v4.10.0.zip` from the release page.
 2. In your WordPress Admin dashboard, go to **Plugins -> Add New -> Upload Plugin**.
 3. Select the downloaded ZIP file and click **Install Now**.
 4. Click **Activate Plugin**.
@@ -84,6 +84,10 @@ Yes. All XML imports (both via file upload and canvas drag-and-drop) are validat
 6. **Token Simulation:** Step-by-step execution simulation with speed selection and logging.
 
 == Changelog ==
+
+= 4.10.0 =
+* **Create New BPMN from Copy:** Added a "Create from copy" (`Aus Kopie neu erstellen`) row action in the **All BPMN Diagrams** list table (`CPT::add_row_actions()` / `CPT::handle_duplicate_diagram()`). Duplicates the BPMN XML/JSON definition, sanitized SVG cache, and assigned categories/tags into a new draft and opens it directly in the Modeler.
+* **WordPress 6.6+ JIT i18n & Best Practices:** Raised minimum WordPress version to `6.6` (`Requires at least: 6.6`) and replaced `load_plugin_textdomain()` with the WordPress 6.6+ `lang_dir_for_domain` filter (`Manager::filter_lang_dir_for_domain()`). Updated all 35 language packs (`.po`, `.mo`, `.l10n.php`) to 337 synchronized strings each.
 
 = 4.9.1 =
 * **WordPress Plugin Check (PCP) Compliance & Code Quality:** Updated `Tested up to: 7.1`, limited `readme.txt` tags to 5 tags, fixed text domain mismatch in updater link (`plugin-update-checker` -> `ha-bpmn-manager`), added explicit `wp_kses()` escaping in `CPT::populate_custom_columns()`, prefixed global variables in `uninstall.php`, and documented intentional `phpcs:ignore` exceptions for raw BPMN XML download, pre-sanitized XML/SVG POST payloads, read-only settings tab navigation, shared ecosystem update token hook, and self-hosted translation loading.

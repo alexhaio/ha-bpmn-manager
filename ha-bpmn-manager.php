@@ -3,12 +3,12 @@
  * Plugin Name: HA-BPMN-Manager
  * Plugin URI: https://seo-hacker.de
  * Description: A professional, easy-to-use WordPress plugin to design, model, and embed BPMN 2.0 workflows based on bpmn-js.
- * Version: 4.9.1
+ * Version: 4.10.0
  * Author: Alexander Hacker
  * Author URI: https://seo-hacker.de
  * Text Domain: ha-bpmn-manager
  * Domain Path: /languages
- * Requires at least: 5.8
+ * Requires at least: 6.6
  * Requires PHP: 8.2
  * License: GPLv3 or later
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html

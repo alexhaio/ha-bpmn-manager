@@ -7,9 +7,9 @@
  */
 
 return [
-	'project-id-version' => 'HA-BPMN-Manager 4.8.7',
+	'project-id-version' => 'HA-BPMN-Manager 4.10.0',
 	'report-msgid-bugs-to' => 'https://wordpress.org/support/plugin/ha-bpmn-manager',
-	'source-date' => '2026-11-09 17:44+0000',
+	'source-date' => '2026-12-07 10:08+0000',
 	'language' => 'en_GB',
 	'messages' => [
 		'Continue in BPMN Studio ▶' => 'Continue in BPMN Studio ▶',
@@ -344,5 +344,10 @@ return [
 		'You do not have permission to view revisions of this diagram.' => 'You do not have permission to view revisions of this diagram.',
 		'Unknown' => 'Unknown',
 		'Nach Updates suchen' => 'Nach Updates suchen',
+		'Create from copy' => 'Create from copy',
+		'Create a new BPMN diagram from a copy of "%s"' => 'Create a new BPMN diagram from a copy of "%s"',
+		'BPMN diagram not found.' => 'BPMN diagram not found.',
+		'%s (Copy)' => '%s (Copy)',
+		'New BPMN diagram created as a draft from copy.' => 'New BPMN diagram created as a draft from copy.',
 	],
 ];
