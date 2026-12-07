@@ -7,9 +7,9 @@
  */
 
 return [
-	'project-id-version' => 'HA-BPMN-Manager 4.10.0',
+	'project-id-version' => 'HA-BPMN-Manager 4.11.0',
 	'report-msgid-bugs-to' => 'https://wordpress.org/support/plugin/ha-bpmn-manager',
-	'source-date' => '2026-12-07 10:08+0000',
+	'source-date' => '2026-12-07 10:31+0000',
 	'language' => 'de_DE',
 	'messages' => [
 		'Continue in BPMN Studio ▶' => 'Im BPMN-Studio fortsetzen ▶',
@@ -349,5 +349,19 @@ return [
 		'BPMN diagram not found.' => 'BPMN-Diagramm nicht gefunden.',
 		'%s (Copy)' => '%s (Kopie)',
 		'New BPMN diagram created as a draft from copy.' => 'Neues BPMN-Diagramm als Entwurf aus der Kopie erstellt.',
+		'Editor Mode' => 'Editor-Modus',
+		'Visual BPMN Editor' => 'Visueller BPMN-Editor',
+		'Visual' => 'Visuell',
+		'Edit BPMN XML Source Code' => 'BPMN-XML-Quellcode direkt bearbeiten',
+		'XML Code' => 'XML-Code',
+		'Valid BPMN 2.0 XML' => 'Gültiges BPMN 2.0 XML',
+		'Format XML' => 'XML formatieren',
+		'Apply & Switch to Visual' => 'Übernehmen & Visuell öffnen',
+		'BPMN XML Source Code' => 'BPMN-XML-Quellcode',
+		'XML content must not be empty.' => 'Der XML-Inhalt darf nicht leer sein.',
+		'XML DOCTYPE and ENTITY declarations are not permitted.' => 'XML DOCTYPE- und ENTITY-Deklarationen sind nicht zulässig.',
+		'Invalid XML syntax.' => 'Ungültige XML-Syntax.',
+		'Root element must be <bpmn:definitions>.' => 'Das Root-Element muss <bpmn:definitions> sein.',
+		'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.' => 'Speichern nicht möglich: Der XML-Code enthält Syntaxfehler. Bitte korrigieren oder zurück in den visuellen Modus wechseln.',
 	],
 ];

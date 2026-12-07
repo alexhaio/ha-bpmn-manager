@@ -500,10 +500,37 @@ class CPT {
 						</button>
 					<?php endif; ?>
 				</div>
+				<div class="btn-group ha-bpmn-mode-switch" role="group" aria-label="<?php esc_attr_e( 'Editor Mode', 'ha-bpmn-manager' ); ?>">
+					<button type="button" class="button ha-btn-mode-visual active" aria-pressed="true" title="<?php esc_attr_e( 'Visual BPMN Editor', 'ha-bpmn-manager' ); ?>">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><path d="M10 6.5h4M17.5 10v4"/></svg>
+						<span><?php esc_html_e( 'Visual', 'ha-bpmn-manager' ); ?></span>
+					</button>
+					<button type="button" class="button ha-btn-mode-xml" aria-pressed="false" title="<?php esc_attr_e( 'Edit BPMN XML Source Code', 'ha-bpmn-manager' ); ?>">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+						<span><?php esc_html_e( 'XML Code', 'ha-bpmn-manager' ); ?></span>
+					</button>
+				</div>
 			</div>
 
 			<div class="ha-bpmn-canvas-parent">
 				<div class="ha-bpmn-canvas" id="ha-bpmn-canvas-<?php echo esc_attr( $post->ID ); ?>"></div>
+
+				<div class="ha-bpmn-xml-editor-wrap" style="display:none;">
+					<div class="ha-bpmn-xml-editor-bar">
+						<span class="ha-bpmn-xml-status is-valid" aria-live="polite">✓ <?php esc_html_e( 'Valid BPMN 2.0 XML', 'ha-bpmn-manager' ); ?></span>
+						<div class="ha-bpmn-xml-editor-actions">
+							<button type="button" class="button button-secondary ha-btn-xml-format">
+								<?php esc_html_e( 'Format XML', 'ha-bpmn-manager' ); ?>
+							</button>
+							<button type="button" class="button button-primary ha-btn-xml-apply">
+								<?php esc_html_e( 'Apply & Switch to Visual', 'ha-bpmn-manager' ); ?>
+							</button>
+						</div>
+					</div>
+					<div class="ha-bpmn-xml-editor-body">
+						<textarea class="ha-bpmn-xml-code-editor" spellcheck="false" aria-label="<?php esc_attr_e( 'BPMN XML Source Code', 'ha-bpmn-manager' ); ?>"></textarea>
+					</div>
+				</div>
 
 				<?php if ( $has_properties ) : ?>
 					<div class="ha-bpmn-properties-panel-wrap collapsed" id="ha-bpmn-properties-<?php echo esc_attr( $post->ID ); ?>">

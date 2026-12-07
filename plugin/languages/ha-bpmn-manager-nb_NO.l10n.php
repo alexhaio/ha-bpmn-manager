@@ -7,9 +7,9 @@
  */
 
 return [
-	'project-id-version' => 'HA-BPMN-Manager 4.10.0',
+	'project-id-version' => 'HA-BPMN-Manager 4.11.0',
 	'report-msgid-bugs-to' => 'https://wordpress.org/support/plugin/ha-bpmn-manager',
-	'source-date' => '2026-12-07 10:08+0000',
+	'source-date' => '2026-12-07 10:31+0000',
 	'language' => 'nb_NO',
 	'messages' => [
 		'Continue in BPMN Studio ▶' => 'Continue in BPMN Studio ▶',
@@ -349,5 +349,19 @@ return [
 		'BPMN diagram not found.' => 'BPMN diagram not found.',
 		'%s (Copy)' => '%s (Copy)',
 		'New BPMN diagram created as a draft from copy.' => 'New BPMN diagram created as a draft from copy.',
+		'Editor Mode' => 'Editor Mode',
+		'Visual BPMN Editor' => 'Visual BPMN Editor',
+		'Visual' => 'Visual',
+		'Edit BPMN XML Source Code' => 'Edit BPMN XML Source Code',
+		'XML Code' => 'XML Code',
+		'Valid BPMN 2.0 XML' => 'Valid BPMN 2.0 XML',
+		'Format XML' => 'Format XML',
+		'Apply & Switch to Visual' => 'Apply & Switch to Visual',
+		'BPMN XML Source Code' => 'BPMN XML Source Code',
+		'XML content must not be empty.' => 'XML content must not be empty.',
+		'XML DOCTYPE and ENTITY declarations are not permitted.' => 'XML DOCTYPE and ENTITY declarations are not permitted.',
+		'Invalid XML syntax.' => 'Invalid XML syntax.',
+		'Root element must be <bpmn:definitions>.' => 'Root element must be <bpmn:definitions>.',
+		'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.' => 'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.',
 	],
 ];

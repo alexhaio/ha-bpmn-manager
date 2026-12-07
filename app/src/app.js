@@ -52,6 +52,7 @@ import { openQmHandbook } from './modules/qm-handbook.js';
 import { openRevisionsModal } from './modules/revisions.js';
 import { initQuestHUD } from './modules/quest/quest-hud.js';
 import { showCertificateModal } from './modules/quest/certificate.js';
+import { initXmlCodeEditor } from './modules/xml-editor.js';
 import './modules/quest/quest-hud.css';
 
 // Expose certificate preview globally for admin settings page
@@ -1229,6 +1230,19 @@ function initAdminModeler(wrap, settings) {
   // Live Diagram Search in Modeler
   initDiagramSearch(wrap, modeler, i18n);
 
+  // Direct XML Code Editor & Mode Switcher (Visual <-> XML)
+  const xmlEditorController = initXmlCodeEditor({
+    wrap,
+    modeler,
+    settings,
+    majorHistory,
+    syncXmlToForm,
+    onDirty: () => {
+      isDirty = true;
+    },
+    onUndoRedoUpdate: updateUndoRedoState
+  });
+
   // Critical Fix: Intercept Form Submission to avoid Async Save Race Conditions
   const postForm = document.getElementById('post');
   if (postForm) {
@@ -1280,6 +1294,36 @@ function initAdminModeler(wrap, settings) {
       const xmlTarget = wrap.querySelector('[name="bpmn_xml"]') || document.getElementById('bpmn_xml');
       const svgTarget = wrap.querySelector('[name="bpmn_svg_cache"]') || document.getElementById('bpmn_svg_cache');
 
+      const submitCleanly = () => {
+        disableUnloadProtection();
+        HTMLFormElement.prototype.submit.call(postForm);
+      };
+
+      if (xmlEditorController && xmlEditorController.isXmlMode()) {
+        const xmlCheck = xmlEditorController.validateCurrent();
+        if (!xmlCheck.valid) {
+          delete postForm.dataset.haBpmnSaving;
+          isSaving = false;
+          alert(settings.i18n?.xmlSaveError || xmlCheck.error || 'Invalid BPMN XML.');
+          return;
+        }
+        if (xmlTarget) {
+          xmlTarget.value = xmlCheck.xml;
+        }
+        modeler.importXML(xmlCheck.xml)
+          .then(() => modeler.saveSVG().catch(() => ({ svg: '' })))
+          .then(({ svg }) => {
+            if (svgTarget && svg) {
+              svgTarget.value = svg;
+            }
+            submitCleanly();
+          })
+          .catch(() => {
+            submitCleanly();
+          });
+        return;
+      }
+
       Promise.all([
         modeler.saveXML({ format: true }),
         modeler.saveSVG().catch(() => ({ svg: '' }))
@@ -1291,14 +1335,11 @@ function initAdminModeler(wrap, settings) {
           if (svgTarget && svg) {
             svgTarget.value = svg;
           }
-          disableUnloadProtection();
-          // Use prototype submit to avoid conflicts with inputs named 'submit'
-          HTMLFormElement.prototype.submit.call(postForm);
+          submitCleanly();
         })
         .catch(err => {
           console.error('Error exporting XML/SVG on save:', err);
-          disableUnloadProtection();
-          HTMLFormElement.prototype.submit.call(postForm);
+          submitCleanly();
         });
     }, true);
   }

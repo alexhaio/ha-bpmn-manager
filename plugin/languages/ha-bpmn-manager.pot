@@ -1524,3 +1524,59 @@ msgstr ""
 #: plugin/includes/class-ha-bpmn-cpt.php
 msgid "New BPMN diagram created as a draft from copy."
 msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Editor Mode"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Visual BPMN Editor"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Visual"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Edit BPMN XML Source Code"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "XML Code"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Valid BPMN 2.0 XML"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Format XML"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "Apply & Switch to Visual"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-cpt.php
+msgid "BPMN XML Source Code"
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-assets.php
+msgid "XML content must not be empty."
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-assets.php
+msgid "XML DOCTYPE and ENTITY declarations are not permitted."
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-assets.php
+msgid "Invalid XML syntax."
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-assets.php
+msgid "Root element must be <bpmn:definitions>."
+msgstr ""
+
+#: plugin/includes/class-ha-bpmn-assets.php
+msgid "Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode."
+msgstr ""

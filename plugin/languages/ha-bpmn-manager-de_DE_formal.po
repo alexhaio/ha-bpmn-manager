@@ -1026,3 +1026,45 @@ msgstr "%s (Kopie)"
 msgid "New BPMN diagram created as a draft from copy."
 msgstr "Neues BPMN-Diagramm als Entwurf aus der Kopie erstellt."
 
+msgid "Editor Mode"
+msgstr "Editor-Modus"
+
+msgid "Visual BPMN Editor"
+msgstr "Visueller BPMN-Editor"
+
+msgid "Visual"
+msgstr "Visuell"
+
+msgid "Edit BPMN XML Source Code"
+msgstr "BPMN-XML-Quellcode direkt bearbeiten"
+
+msgid "XML Code"
+msgstr "XML-Code"
+
+msgid "Valid BPMN 2.0 XML"
+msgstr "Gültiges BPMN 2.0 XML"
+
+msgid "Format XML"
+msgstr "XML formatieren"
+
+msgid "Apply & Switch to Visual"
+msgstr "Übernehmen & Visuell öffnen"
+
+msgid "BPMN XML Source Code"
+msgstr "BPMN-XML-Quellcode"
+
+msgid "XML content must not be empty."
+msgstr "Der XML-Inhalt darf nicht leer sein."
+
+msgid "XML DOCTYPE and ENTITY declarations are not permitted."
+msgstr "XML DOCTYPE- und ENTITY-Deklarationen sind nicht zulässig."
+
+msgid "Invalid XML syntax."
+msgstr "Ungültige XML-Syntax."
+
+msgid "Root element must be <bpmn:definitions>."
+msgstr "Das Root-Element muss <bpmn:definitions> sein."
+
+msgid "Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode."
+msgstr "Speichern nicht möglich: Der XML-Code enthält Syntaxfehler. Bitte korrigieren oder zurück in den visuellen Modus wechseln."
+

@@ -5,7 +5,7 @@ Donate link: https://www.paypal.com/paypalme/edvhacker/6
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 4.10.0
+Stable tag: 4.11.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -36,7 +36,7 @@ Whether you are managing ISO 9001 quality management (QM) procedures, operationa
 
 == Installation ==
 
-1. Download `ha-bpmn-manager-v4.10.0.zip` from the release page.
+1. Download `ha-bpmn-manager-v4.11.0.zip` from the release page.
 2. In your WordPress Admin dashboard, go to **Plugins -> Add New -> Upload Plugin**.
 3. Select the downloaded ZIP file and click **Install Now**.
 4. Click **Activate Plugin**.
@@ -84,6 +84,9 @@ Yes. All XML imports (both via file upload and canvas drag-and-drop) are validat
 6. **Token Simulation:** Step-by-step execution simulation with speed selection and logging.
 
 == Changelog ==
+
+= 4.11.0 =
+* **Visual <-> XML Code Mode Switcher:** Added a toolbar toggle (`Visual` / `XML Code`) in the BPMN Modeler allowing direct inspection and editing of BPMN 2.0 XML source code with WordPress Core CodeMirror XML syntax highlighting, line numbers, live client-side XML validation, pretty-printing (`Format XML`), undoable visual re-import, and safe submission directly from XML mode.
 
 = 4.10.0 =
 * **Create New BPMN from Copy:** Added a "Create from copy" (`Aus Kopie neu erstellen`) row action in the **All BPMN Diagrams** list table (`CPT::add_row_actions()` / `CPT::handle_duplicate_diagram()`). Duplicates the BPMN XML/JSON definition, sanitized SVG cache, and assigned categories/tags into a new draft and opens it directly in the Modeler.

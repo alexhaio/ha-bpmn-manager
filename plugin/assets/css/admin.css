@@ -1289,3 +1289,115 @@ body.ha-bpmn-zen-mode #wpbody-content {
     border-color: #2271b1;
     box-shadow: 0 0 0 1px #2271b1;
 }
+
+/* Visual <-> XML Code Editor Mode Switch & CodeMirror Container */
+.ha-bpmn-mode-switch {
+    margin-left: auto;
+    display: inline-flex;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+}
+
+.ha-bpmn-mode-switch .button {
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    background: #ffffff;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 500;
+}
+
+.ha-bpmn-mode-switch .button + .button {
+    border-left: 1px solid #cbd5e1 !important;
+}
+
+.ha-bpmn-mode-switch .button.active {
+    background: #2271b1;
+    color: #ffffff;
+    box-shadow: none;
+}
+
+.ha-bpmn-mode-xml-active .history-controls,
+.ha-bpmn-mode-xml-active .nav-controls,
+.ha-bpmn-mode-xml-active .ha-btn-templates,
+.ha-bpmn-mode-xml-active .ha-btn-autolayout,
+.ha-bpmn-mode-xml-active .ha-btn-search,
+.ha-bpmn-mode-xml-active .ha-btn-toggle-properties {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.ha-bpmn-xml-editor-wrap {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 540px;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.ha-bpmn-xml-editor-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.ha-bpmn-xml-status {
+    font-size: 13px;
+    font-weight: 600;
+    color: #059669;
+}
+
+.ha-bpmn-xml-status.is-invalid {
+    color: #dc2626;
+}
+
+.ha-bpmn-xml-editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ha-bpmn-xml-editor-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 480px;
+    overflow: hidden;
+}
+
+.ha-bpmn-xml-code-editor {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 480px;
+    border: none;
+    padding: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #0f172a;
+    background: #ffffff;
+    resize: none;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.ha-bpmn-xml-editor-body .CodeMirror {
+    flex: 1 1 auto;
+    height: 100% !important;
+    min-height: 480px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    border: none;
+}

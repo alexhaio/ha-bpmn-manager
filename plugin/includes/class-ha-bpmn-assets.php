@@ -235,8 +235,15 @@ class Assets {
 				'parallelGateway'    => __( 'Parallel Gateway (AND)', 'ha-bpmn-manager' ),
 				'inclusiveGateway'   => __( 'Inclusive Gateway (OR)', 'ha-bpmn-manager' ),
 				'unnamedStep'        => __( '(Unnamed)', 'ha-bpmn-manager' ),
-				'stepCompleted'      => __( 'Completed', 'ha-bpmn-manager' ),
-				'stepActive'         => __( 'In Progress', 'ha-bpmn-manager' ),
+				'stepCompleted'         => __( 'Completed', 'ha-bpmn-manager' ),
+				'stepActive'            => __( 'In Progress', 'ha-bpmn-manager' ),
+				// XML Code Editor
+				'xmlEmpty'              => __( 'XML content must not be empty.', 'ha-bpmn-manager' ),
+				'xmlUnsafeDecl'         => __( 'XML DOCTYPE and ENTITY declarations are not permitted.', 'ha-bpmn-manager' ),
+				'xmlSyntaxError'        => __( 'Invalid XML syntax.', 'ha-bpmn-manager' ),
+				'xmlMissingDefinitions' => __( 'Root element must be <bpmn:definitions>.', 'ha-bpmn-manager' ),
+				'xmlValid'              => __( 'Valid BPMN 2.0 XML', 'ha-bpmn-manager' ),
+				'xmlSaveError'          => __( 'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.', 'ha-bpmn-manager' ),
 			],
 		];
 	}
@@ -373,6 +380,18 @@ class Assets {
 		// Only enqueue the heavy editor bundle on post editor screens
 		if ( in_array( $hook_suffix, [ 'post.php', 'post-new.php' ], true ) && HA_BPMN_POST_TYPE === $current_cpt ) {
 			$this->register_shared_assets( true );
+
+			if ( function_exists( 'wp_enqueue_code_editor' ) ) {
+				$cm_settings = wp_enqueue_code_editor( [ 'type' => 'application/xml' ] );
+				if ( false !== $cm_settings ) {
+					wp_add_inline_script(
+						'ha-bpmn-bundle',
+						'window.bpmnSettings = window.bpmnSettings || {}; window.bpmnSettings.codeEditorSettings = ' . wp_json_encode( $cm_settings ) . ';',
+						'before'
+					);
+				}
+			}
+
 			wp_enqueue_script( 'ha-bpmn-bundle' );
 		}
 	}
