@@ -285,6 +285,12 @@ export function initXmlCodeEditor({
       return false;
     }
 
+    // Make canvas visible BEFORE importXML/zoom so SVGMatrix never divides by 0x0 viewport
+    updateModeUi('visual');
+    try {
+      modeler.get('canvas').resized();
+    } catch (_) {}
+
     if (hasXmlEdits) {
       try {
         if (majorHistory) {
@@ -293,7 +299,11 @@ export function initXmlCodeEditor({
           majorHistory.future = [];
         }
         await modeler.importXML(check.xml);
-        modeler.get('canvas').zoom('fit-viewport', 'auto');
+        const canvas = modeler.get('canvas');
+        canvas.resized();
+        if (!canvasEl || (canvasEl.clientWidth > 0 && canvasEl.clientHeight > 0)) {
+          canvas.zoom('fit-viewport', 'auto');
+        }
         if (typeof syncXmlToForm === 'function') {
           syncXmlToForm();
         }
@@ -304,6 +314,10 @@ export function initXmlCodeEditor({
           onUndoRedoUpdate();
         }
       } catch (err) {
+        updateModeUi('xml');
+        if (cmInstance) {
+          cmInstance.refresh();
+        }
         renderStatus({
           valid: false,
           error: (err && err.message) || i18n.importError || 'Failed to import BPMN diagram.'
@@ -314,10 +328,6 @@ export function initXmlCodeEditor({
 
     hasXmlEdits = false;
     activeMode = 'visual';
-    updateModeUi('visual');
-    try {
-      modeler.get('canvas').resized();
-    } catch (_) {}
     return true;
   };
 
