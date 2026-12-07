@@ -48,7 +48,7 @@ namespace {
 	$GLOBALS['wp_test_post_meta'] = [];
 	$GLOBALS['wp_test_locale']    = 'de_DE';
 	$GLOBALS['wp_test_logged_in'] = true;
-	$GLOBALS['wp_test_user_caps'] = [ 'manage_options' => true, 'activate_plugins' => true, 'edit_posts' => true, 'update_plugins' => true ];
+	$GLOBALS['wp_test_user_caps'] = [ 'manage_options' => true, 'activate_plugins' => true, 'edit_posts' => true, 'update_plugins' => true, 'read_post' => true ];
 
 	if ( ! function_exists( 'get_option' ) ) {
 		function get_option( $name, $default = false ) {
@@ -594,6 +594,12 @@ namespace {
 	if ( ! function_exists( 'post_password_required' ) ) {
 		function post_password_required( $post = null ): bool {
 			return false;
+		}
+	}
+
+	if ( ! function_exists( 'absint' ) ) {
+		function absint( $maybeint ): int {
+			return abs( (int) $maybeint );
 		}
 	}
 
