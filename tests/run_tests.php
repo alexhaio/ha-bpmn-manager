@@ -593,7 +593,19 @@ namespace {
 
 	if ( ! function_exists( 'post_password_required' ) ) {
 		function post_password_required( $post = null ): bool {
-			return false;
+			return is_object( $post ) && ! empty( $post->post_password );
+		}
+	}
+
+	if ( ! function_exists( 'sanitize_hex_color' ) ) {
+		function sanitize_hex_color( $color ) {
+			if ( '' === $color ) {
+				return '';
+			}
+			if ( preg_match( '|^#([A-Fa-f0-9]{3}){1,2}$|', (string) $color ) ) {
+				return (string) $color;
+			}
+			return null;
 		}
 	}
 
@@ -1292,6 +1304,61 @@ namespace HA_BPMN\Tests {
 			// 5. German translation for 'Create from copy' exists in de_DE pack
 			$deTranslations = require $this->pluginDir . '/languages/ha-bpmn-manager-de_DE.l10n.php';
 			$this->assertSame( 'Aus Kopie neu erstellen', $deTranslations['messages']['Create from copy'] ?? '', "German translation pack translates 'Create from copy'" );
+
+			// 6. Audit 4.12.0 security & correctness checks
+			$this->assert( \HA_BPMN\CPT::is_raw_bpmn_xml( '<definitions id="D1"></definitions>' ), "is_raw_bpmn_xml accepts default-namespace <definitions>" );
+			$this->assert( \HA_BPMN\CPT::is_raw_bpmn_xml( '<bpmn2:definitions id="D2"></bpmn2:definitions>' ), "is_raw_bpmn_xml accepts bpmn2:definitions" );
+			$this->assert( ! \HA_BPMN\CPT::is_raw_bpmn_xml( '<div>hello</div>' ), "is_raw_bpmn_xml rejects non-BPMN HTML" );
+
+			// sanitize_svg rejects DOCTYPE immediately and strips external url(...) on presentation attrs
+			$this->assertSame( '', \HA_BPMN\CPT::sanitize_svg( '<!DOCTYPE svg><svg></svg>' ), "sanitize_svg rejects DOCTYPE declarations" );
+			$urlAttrSvg = \HA_BPMN\CPT::sanitize_svg( '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" fill="url(https://evil.test/x#a)" stroke="url(#localGrad)"/></svg>' );
+			$this->assert( strpos( $urlAttrSvg, 'https://evil.test' ) === false, "sanitize_svg strips external url() from fill attribute" );
+			$this->assert( strpos( $urlAttrSvg, 'url(#localGrad)' ) !== false, "sanitize_svg preserves local #fragment url() on stroke attribute" );
+
+			// scope_static_svg prefixes IDs, url(#...) refs, and <style> selectors
+			$scoped = \HA_BPMN\CPT::scope_static_svg(
+				'<svg xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow"><path d="M0 0"/></marker></defs><style>.label { fill: #000; }</style><path marker-end="url(#arrow)" d="M0 0"/></svg>',
+				'ha-bpmn-42-1'
+			);
+			$this->assert( strpos( $scoped, 'id="ha-bpmn-42-1-arrow"' ) !== false, "scope_static_svg prefixes <marker> ID" );
+			$this->assert( strpos( $scoped, 'marker-end="url(#ha-bpmn-42-1-arrow)"' ) !== false, "scope_static_svg rewrites url(#...) reference" );
+			$this->assert( strpos( $scoped, '#ha-bpmn-42-1 .label' ) !== false, "scope_static_svg scopes <style> selector to wrapper ID" );
+
+			// sanitize_plugin_settings validates hex color & enums and preserves omitted cert_seal_text
+			update_option( 'ha_bpmn_settings', [ 'cert_seal_text' => 'KEEP-ME' ] );
+			$sanAudit = $cpt->sanitize_plugin_settings( [
+				'cert_custom_color'   => 'not-a-color',
+				'cert_color_theme'    => 'invalid_theme',
+				'cert_title_mode'     => 'evil',
+				'cert_signature_mode' => 'triple',
+			] );
+			$this->assertSame( '#bf953f', $sanAudit['cert_custom_color'], "sanitize_plugin_settings resets invalid hex color to fallback" );
+			$this->assertSame( 'honor_adaptive', $sanAudit['cert_color_theme'], "sanitize_plugin_settings allowlists cert_color_theme" );
+			$this->assertSame( 'dynamic', $sanAudit['cert_title_mode'], "sanitize_plugin_settings allowlists cert_title_mode" );
+			$this->assertSame( 'single', $sanAudit['cert_signature_mode'], "sanitize_plugin_settings allowlists cert_signature_mode" );
+			$this->assertSame( 'KEEP-ME', $sanAudit['cert_seal_text'], "sanitize_plugin_settings preserves omitted cert_seal_text" );
+
+			// duplicate_diagram blocks password-protected post without edit_post capability
+			$GLOBALS['wp_test_posts'][952] = (object) [
+				'ID'            => 952,
+				'post_title'    => 'Secret Flow',
+				'post_content'  => '<bpmn:definitions/>',
+				'post_type'     => 'bpmnm',
+				'post_status'   => 'publish',
+				'post_password' => 'secret123',
+			];
+			$oldCaps2 = $GLOBALS['wp_test_user_caps'];
+			$GLOBALS['wp_test_user_caps'] = [ 'edit_posts', 'read_post' ];
+			$errPw = $cpt->duplicate_diagram( 952 );
+			$this->assert( is_wp_error( $errPw ) && 'ha_bpmn_forbidden' === $errPw->get_error_code(), "duplicate_diagram blocks password-protected diagram without edit_post" );
+			$GLOBALS['wp_test_user_caps'] = $oldCaps2;
+
+			// Frontend Assets::get_settings(false) omits admin-only certificate & achievementApi keys
+			$feSettings = \HA_BPMN\Assets::instance()->get_settings( false );
+			$this->assert( ! isset( $feSettings['certificate'] ), "Frontend settings omit admin-only certificate config" );
+			$this->assert( ! isset( $feSettings['achievementApi'] ), "Frontend settings omit admin-only achievementApi config" );
+			$this->assert( isset( $feSettings['assetsUrl'] ) && isset( $feSettings['isLoggedIn'] ), "Frontend settings include assetsUrl and isLoggedIn" );
 		}
 	}
 

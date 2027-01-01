@@ -99,15 +99,21 @@ class Renderer {
 			wp_enqueue_style( 'ha-bpmn-frontend', HA_BPMN_URL . 'assets/css/frontend.css', [], Assets::get_asset_version( 'assets/css/frontend.css' ) );
 		}
 
+		$to_bool = static function( $value ) {
+			return function_exists( 'wp_validate_boolean' )
+				? wp_validate_boolean( $value )
+				: filter_var( $value, FILTER_VALIDATE_BOOLEAN );
+		};
+
 		return $this->render_diagram(
 			$diagram_id,
 			$parsed['height'],
-			'false' !== $parsed['fullscreen'],
+			$to_bool( $parsed['fullscreen'] ),
 			$mode,
 			$parsed['active'],
 			$parsed['completed'],
-			'false' !== $parsed['search'],
-			'false' !== $parsed['drawer']
+			$to_bool( $parsed['search'] ),
+			$to_bool( $parsed['drawer'] )
 		);
 	}
 
@@ -123,7 +129,9 @@ class Renderer {
 			return '<div class="ha-bpmn-block-notice">' . esc_html__( 'Please select a BPMN diagram in the block sidebar.', 'ha-bpmn-manager' ) . '</div>';
 		}
 
-		$height               = ! empty( $attributes['height'] ) ? $attributes['height'] : '600px';
+		$settings             = CPT::get_plugin_settings();
+		$default_h            = ! empty( $settings['frontend_default_height'] ) ? (int) $settings['frontend_default_height'] . 'px' : '600px';
+		$height               = ! empty( $attributes['height'] ) ? $attributes['height'] : $default_h;
 		$fullscreen           = ! isset( $attributes['fullscreen'] ) || ! empty( $attributes['fullscreen'] );
 		$mode                 = strtolower( trim( (string) ( ! empty( $attributes['mode'] ) ? $attributes['mode'] : 'interactive' ) ) );
 		$active               = ! empty( $attributes['activeSteps'] ) ? $attributes['activeSteps'] : '';
@@ -203,11 +211,12 @@ class Renderer {
 		if ( 'static' === $mode || 'svg' === $mode ) {
 			$cached_svg = CPT::sanitize_svg( get_post_meta( $diagram_id, '_ha_bpmn_svg_cache', true ) );
 			if ( '' !== $cached_svg ) {
+				$cached_svg = CPT::scope_static_svg( $cached_svg, $unique_id );
 				ob_start();
 				?>
 				<div class="ha-bpmn-static-wrap"
 					 id="<?php echo esc_attr( $unique_id ); ?>"
-					 style="height: <?php echo esc_attr( $clean_height ); ?>; width: 100%; overflow: auto; display: flex; align-items: center; justify-content: center; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; box-sizing: border-box;">
+					 style="height: <?php echo esc_attr( $clean_height ); ?>;">
 					<?php echo $cached_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 				</div>
 				<?php

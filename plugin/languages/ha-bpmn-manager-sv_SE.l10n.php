@@ -7,9 +7,9 @@
  */
 
 return [
-	'project-id-version' => 'HA-BPMN-Manager 4.11.0',
+	'project-id-version' => 'HA-BPMN-Manager 4.12.0',
 	'report-msgid-bugs-to' => 'https://wordpress.org/support/plugin/ha-bpmn-manager',
-	'source-date' => '2026-12-07 10:31+0000',
+	'source-date' => '2027-01-01 17:00+0000',
 	'language' => 'sv_SE',
 	'messages' => [
 		'Continue in BPMN Studio ▶' => 'Continue in BPMN Studio ▶',
@@ -363,5 +363,14 @@ return [
 		'Invalid XML syntax.' => 'Invalid XML syntax.',
 		'Root element must be <bpmn:definitions>.' => 'Root element must be <bpmn:definitions>.',
 		'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.' => 'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.',
+		'Use Image' => 'Use Image',
+		'Sample User' => 'Sample User',
+		'Computing semantic diff...' => 'Computing semantic diff...',
+		'BPMN 2.0 Process Studio' => 'BPMN 2.0 Process Studio',
+		'Official Seal Text (Optional)' => 'Official Seal Text (Optional)',
+		'Custom embossed ring text around the dynamic vector medallion (when no seal image is set).' => 'Custom embossed ring text around the dynamic vector medallion (when no seal image is set).',
+		'e.g. CERTIFIED • BPMN 2.0 •' => 'e.g. CERTIFIED • BPMN 2.0 •',
+		'BPMN XML could not be encoded for storage. Previous diagram content was kept.' => 'BPMN XML could not be encoded for storage. Previous diagram content was kept.',
+		'Submitted BPMN XML was invalid and rejected. Previous diagram content was kept.' => 'Submitted BPMN XML was invalid and rejected. Previous diagram content was kept.',
 	],
 ];

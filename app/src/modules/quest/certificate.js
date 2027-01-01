@@ -15,7 +15,7 @@ export { getHonorGrade };
  * Renders an ultra-crisp, modern luxury seal / medallion with 100% contrast,
  * text curved along circular arcs, vector insignia, minted rims, and hanging ribbon tails.
  */
-function renderModernSeal({ x, y, isDual, sealImg, activeGradId, activeBorderColor, honor, certStrings }) {
+function renderModernSeal({ x, y, isDual, sealImg, sealText, activeGradId, activeBorderColor, honor, certStrings }) {
   const prefix = isDual ? 'dual' : 'single';
   const rOuter = isDual ? 44 : 46;
   const rInner = isDual ? 27 : 28;
@@ -108,7 +108,7 @@ function renderModernSeal({ x, y, isDual, sealImg, activeGradId, activeBorderCol
 
       <!-- Center Typography: High contrast dark text on crisp white -->
       <text x="0" y="8" text-anchor="middle" font-size="8" font-family="'Segoe UI', sans-serif" font-weight="800" fill="#0f172a" letter-spacing="1">BPMN 2.0</text>
-      <text x="0" y="16" text-anchor="middle" font-size="4.8" font-family="'Segoe UI', sans-serif" font-weight="700" fill="#64748b" letter-spacing="0.8">${escapeHtml(certStrings ? certStrings.officialSeal : 'OFFICIAL SEAL')}</text>
+      <text x="0" y="16" text-anchor="middle" font-size="4.8" font-family="'Segoe UI', sans-serif" font-weight="700" fill="#64748b" letter-spacing="0.8">${escapeHtml(sealText || (certStrings ? certStrings.officialSeal : 'OFFICIAL SEAL'))}</text>
     </g>
   `;
 }
@@ -219,8 +219,9 @@ export function showCertificateModal(options = {}) {
   const idPrefix = certConfig.idPrefix || 'HA-BPMN-';
   const certId = `${idPrefix}${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
 
-  // Seal image & watermark
+  // Seal image, seal text & watermark
   const sealImg = sanitizeMediaUrl(certConfig.sealImage || '');
+  const sealText = typeof certConfig.sealText === 'string' ? certConfig.sealText.trim() : '';
   const watermarkImg = sanitizeMediaUrl(certConfig.watermarkImage || '');
 
   const modal = document.createElement('div');
@@ -258,6 +259,12 @@ export function showCertificateModal(options = {}) {
                 <stop offset="0%" stop-color="#0f2027" />
                 <stop offset="50%" stop-color="#203a43" />
                 <stop offset="100%" stop-color="#2c5364" />
+              </linearGradient>
+              <linearGradient id="inceptorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#475569" />
+                <stop offset="35%" stop-color="#cbd5e1" />
+                <stop offset="70%" stop-color="#64748b" />
+                <stop offset="100%" stop-color="#334155" />
               </linearGradient>
               <linearGradient id="silverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#94a3b8" />
@@ -373,7 +380,7 @@ export function showCertificateModal(options = {}) {
             <g transform="translate(150, 276)">
               <rect x="0" y="0" width="600" height="34" rx="17" fill="${honor.bannerBg}" stroke="url(#${activeGradId})" stroke-width="1.6" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.06))" />
               <text x="300" y="22" text-anchor="middle" font-size="9.5" font-family="'Segoe UI',sans-serif" font-weight="bold" fill="${honor.bannerText}" letter-spacing="0.5">
-                🎓 ${escapeHtml(certStrings.distinctionLabel || 'DISTINCTION')}: ${escapeHtml(honor.latin)} (${escapeHtml(honor.translation.toUpperCase())}) • ${xp} / 2.000 XP
+                🎓 ${escapeHtml(certStrings.distinctionLabel || 'DISTINCTION')}: ${escapeHtml(honor.latin)} (${escapeHtml(honor.translation.toUpperCase())}) • ${escapeHtml(Number(xp).toLocaleString(locale))} / ${escapeHtml((2000).toLocaleString(locale))} XP
               </text>
             </g>
 
@@ -412,7 +419,7 @@ export function showCertificateModal(options = {}) {
             ${isDualSignature ? `
               <!-- DUAL SIGNATURE LAYOUT -->
               <!-- Official Modernized Seal (Left) -->
-              ${renderModernSeal({ x: 115, y: 515, isDual: true, sealImg, activeGradId, activeBorderColor, honor, certStrings })}
+              ${renderModernSeal({ x: 115, y: 515, isDual: true, sealImg, sealText, activeGradId, activeBorderColor, honor, certStrings })}
 
               <!-- Signer 2 (Examiner / Trainer) -->
               <g transform="translate(300, 510)">
@@ -442,7 +449,7 @@ export function showCertificateModal(options = {}) {
                 <text x="0" y="16" text-anchor="middle" font-size="11" font-family="'Segoe UI',sans-serif" fill="#475569">
                   ${escapeHtml(certStrings.dateLabel || (isDe ? 'Datum:' : 'Date:'))} ${escapeHtml(today)}
                 </text>
-                <text x="0" y="32" text-anchor="middle" font-size="9" font-family="'Consolas',monospace" fill="#64748b">
+                <text x="0" y="32" text-anchor="middle" font-size="9" font-family="'Consolas',monospace" fill="#64748b" data-role="cert-verification-id">
                   ${escapeHtml(certId)}
                 </text>
               </g>
@@ -474,7 +481,7 @@ export function showCertificateModal(options = {}) {
             ` : `
               <!-- SINGLE SIGNATURE LAYOUT -->
               <!-- Official Modernized Seal (Left) -->
-              ${renderModernSeal({ x: 160, y: 515, isDual: false, sealImg, activeGradId, activeBorderColor, honor, certStrings })}
+              ${renderModernSeal({ x: 160, y: 515, isDual: false, sealImg, sealText, activeGradId, activeBorderColor, honor, certStrings })}
 
               <!-- Center: Date & Verification ID -->
               <g transform="translate(450, 520)">
@@ -482,7 +489,7 @@ export function showCertificateModal(options = {}) {
                 <text x="0" y="16" text-anchor="middle" font-size="12" font-family="'Segoe UI',sans-serif" fill="#475569">
                   ${escapeHtml(certStrings.dateConferralLabel || (isDe ? 'Datum der Verleihung:' : 'Date of Conferral:'))} ${escapeHtml(today)}
                 </text>
-                <text x="0" y="34" text-anchor="middle" font-size="10" font-family="'Consolas',monospace" fill="#64748b">
+                <text x="0" y="34" text-anchor="middle" font-size="10" font-family="'Consolas',monospace" fill="#64748b" data-role="cert-verification-id">
                   ${escapeHtml(certId)}
                 </text>
               </g>
@@ -534,7 +541,7 @@ export function showCertificateModal(options = {}) {
           'X-WP-Nonce': api.nonce || ''
         },
         body: JSON.stringify({
-          title: `BPMN Diplom: ${userName}`,
+          title: `${certStrings.diplomaTitlePrefix || (isDe ? 'BPMN Diplom' : 'BPMN Diploma')}: ${userName}`,
           honor_grade: honor.latin,
           total_xp: xp,
           svg: svgData,
@@ -548,6 +555,10 @@ export function showCertificateModal(options = {}) {
       .then(r => r.json())
       .then(res => {
         if (res && res.success && res.verification_code) {
+          const codeEl = modal.querySelector('[data-role="cert-verification-id"]');
+          if (codeEl) {
+            codeEl.textContent = String(res.verification_code);
+          }
           console.log('[HA-BPMN] Certificate archived in HA Achievement API:', res.verification_code);
         }
       })
@@ -593,44 +604,99 @@ export function showCertificateModal(options = {}) {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
+
+  // Helper: inline same-origin / CORS-enabled <image> assets as data URIs before canvas rasterization.
+  const inlineSvgImages = async (svgClone) => {
+    const images = Array.from(svgClone.querySelectorAll('image'));
+    let corsBlocked = false;
+    await Promise.all(images.map(async (imgNode) => {
+      const href = imgNode.getAttribute('href') || imgNode.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+      if (!href || href.startsWith('data:')) return;
+      try {
+        const res = await fetch(href, { mode: 'cors' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        if (typeof dataUrl === 'string') {
+          imgNode.setAttribute('href', dataUrl);
+          imgNode.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        }
+      } catch (err) {
+        corsBlocked = true;
+        console.warn('[HA-BPMN] Could not inline certificate image due to CORS/fetch error:', href, err);
+        imgNode.remove();
+      }
+    }));
+    return corsBlocked;
+  };
 
   // 3. Download High-Res PNG (300 DPI) button
   const downloadPngBtn = modal.querySelector('.ha-btn-download-cert-png');
   if (downloadPngBtn) {
-    downloadPngBtn.addEventListener('click', () => {
+    downloadPngBtn.addEventListener('click', async () => {
       const svgEl = modal.querySelector('#ha-cert-svg');
       if (!svgEl) return;
 
-      const svgData = new XMLSerializer().serializeToString(svgEl);
+      const svgClone = svgEl.cloneNode(true);
+      const corsBlocked = await inlineSvgImages(svgClone);
+      const svgData = new XMLSerializer().serializeToString(svgClone);
       const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-      const URL = window.URL || window.webkitURL || window;
-      const blobUrl = URL.createObjectURL(svgBlob);
+      const URLApi = window.URL || window.webkitURL || window;
+      const blobUrl = URLApi.createObjectURL(svgBlob);
 
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 2700;
-        canvas.height = 1920;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(blobUrl);
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 2700;
+          canvas.height = 1920;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URLApi.revokeObjectURL(blobUrl);
+            alert(isDe ? 'PNG-Export fehlgeschlagen: Canvas nicht verfügbar.' : 'PNG export failed: canvas context unavailable.');
+            return;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URLApi.revokeObjectURL(blobUrl);
 
-        canvas.toBlob((blob) => {
-          if (!blob) return;
-          const downloadUrl = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = downloadUrl;
-          a.download = `BPMN_Grandmaster_Certificate_${userName.replace(/\s+/g, '_')}.png`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(downloadUrl);
-        }, 'image/png');
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              alert(isDe ? 'PNG-Export fehlgeschlagen.' : 'PNG export failed.');
+              return;
+            }
+            const downloadUrl = URLApi.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = `BPMN_Grandmaster_Certificate_${userName.replace(/\s+/g, '_')}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URLApi.revokeObjectURL(downloadUrl), 1000);
+            if (corsBlocked) {
+              alert(isDe
+                ? 'Hinweis: Ein externes Siegel-/Unterschriftsbild wurde wegen CORS-Beschränkungen im PNG-Export ausgelassen. Nutze lokale Mediathek-Bilder oder SVG/Druck.'
+                : 'Note: An external seal/signature image was omitted from PNG export due to CORS restrictions. Use local Media Library images or SVG/Print.');
+            }
+          }, 'image/png');
+        } catch (err) {
+          URLApi.revokeObjectURL(blobUrl);
+          console.error('[HA-BPMN] Certificate PNG render error:', err);
+          alert(isDe ? 'PNG-Export fehlgeschlagen (ggf. CORS-Beschränkung externer Bilder).' : 'PNG export failed (possibly due to external image CORS restrictions).');
+        }
+      };
+      img.onerror = () => {
+        URLApi.revokeObjectURL(blobUrl);
+        alert(isDe ? 'Zertifikatsgrafik konnte nicht als PNG gerendert werden.' : 'Certificate graphic could not be rendered as PNG.');
       };
       img.src = blobUrl;
     });

@@ -9,7 +9,7 @@
 
 param(
     [switch]$Build = $false,
-    [string]$Version = "4.11.1"
+    [string]$Version = "4.12.0"
 )
 
 $ErrorActionPreference = "Stop"

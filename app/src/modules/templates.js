@@ -12,6 +12,9 @@
  */
 
 import { getConfirmModalStrings } from './quest/quest-i18n.js';
+import { escapeHtml } from './escape-html.js';
+import { isQuestDiagram } from './is-quest-diagram.js';
+export { isQuestDiagram };
 
 export const QUEST_TRANSLATIONS = {
   "de": {
@@ -2325,7 +2328,9 @@ export function resolveLang(lang) {
   if (QUEST_TRANSLATIONS[lang]) return lang;
   const clean = String(lang).toLowerCase().replace('-', '_');
   if (QUEST_TRANSLATIONS[clean]) return clean;
-  if (clean.includes('tw') || clean.includes('hant') || clean.includes('trad')) return 'zh_TW';
+  if (clean.includes('tw') || clean.includes('hant') || clean.includes('trad')) {
+    return QUEST_TRANSLATIONS.zh_TW ? 'zh_TW' : (QUEST_TRANSLATIONS.zh ? 'zh' : 'en');
+  }
   if (clean.includes('zh') || clean.includes('hans') || clean.includes('cn')) return 'zh';
   if (clean.startsWith('de')) return 'de';
   if (clean.startsWith('en')) return 'en';
@@ -2359,23 +2364,9 @@ export function resolveLang(lang) {
   return 'de';
 }
 
-/**
- * Checks if a given BPMN XML represents the BPMN-Quest learning scenario.
- *
- * @param {string} xml BPMN 2.0 XML string.
- * @return {boolean}
- */
-export function isQuestDiagram(xml) {
-  if (!xml || typeof xml !== 'string') return false;
-  return xml.includes('Process_BpmnQuest') ||
-         xml.includes('Definitions_BpmnQuest') ||
-         xml.includes('Collaboration_BpmnQuest') ||
-         xml.includes('StartEvent_Quest');
-}
-
 export function getQuestXml(lang = 'de') {
   const actualLang = resolveLang(lang);
-  const t = QUEST_TRANSLATIONS[actualLang] || QUEST_TRANSLATIONS.de;
+  const t = QUEST_TRANSLATIONS[actualLang] || QUEST_TRANSLATIONS.en || QUEST_TRANSLATIONS.de;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -3494,7 +3485,11 @@ export function getTemplates(lang = 'de') {
 export const showTemplateModal = (onSelect, i18n = {}) => {
   const existing = document.getElementById('ha-bpmn-template-modal');
   if (existing) {
-    existing.remove();
+    if (typeof existing.__haCloseModal === 'function') {
+      existing.__haCloseModal();
+    } else {
+      existing.remove();
+    }
   }
 
   const modal = document.createElement('div');
@@ -3513,20 +3508,20 @@ export const showTemplateModal = (onSelect, i18n = {}) => {
     // Exclude the interactive Quest template from general business templates
     const templates = getTemplates(lang).filter(tpl => tpl.id !== 'quest');
     return templates.map(tpl => `
-      <div class="ha-template-card ${tpl.featured ? 'ha-template-featured' : ''}" data-template-id="${tpl.id}">
+      <div class="ha-template-card ${tpl.featured ? 'ha-template-featured' : ''}" data-template-id="${escapeHtml(tpl.id)}">
         <div class="ha-template-card-top">
-          <span class="ha-template-icon">${tpl.icon}</span>
+          <span class="ha-template-icon">${escapeHtml(tpl.icon)}</span>
           <div class="ha-template-tags">
-            ${tpl.badge ? `<span class="ha-template-badge">${tpl.badge}</span>` : ''}
-            <span class="ha-template-category">${tpl.category}</span>
+            ${tpl.badge ? `<span class="ha-template-badge">${escapeHtml(tpl.badge)}</span>` : ''}
+            <span class="ha-template-category">${escapeHtml(tpl.category)}</span>
           </div>
         </div>
-        <h3 class="ha-template-title">${tpl.title}</h3>
-        <p class="ha-template-desc">${tpl.description}</p>
+        <h3 class="ha-template-title">${escapeHtml(tpl.title)}</h3>
+        <p class="ha-template-desc">${escapeHtml(tpl.description)}</p>
         <div class="ha-template-card-footer">
-          <span class="ha-template-lanes">${tpl.lanes || ''}</span>
-          <button type="button" class="button button-primary ha-btn-use-template" data-template-id="${tpl.id}">
-            ${btnText}
+          <span class="ha-template-lanes">${escapeHtml(tpl.lanes || '')}</span>
+          <button type="button" class="button button-primary ha-btn-use-template" data-template-id="${escapeHtml(tpl.id)}">
+            ${escapeHtml(btnText)}
           </button>
         </div>
       </div>
@@ -3537,12 +3532,12 @@ export const showTemplateModal = (onSelect, i18n = {}) => {
     <div class="ha-bpmn-modal-dialog ha-bpmn-template-dialog">
       <div class="ha-bpmn-modal-header">
         <div class="ha-bpmn-modal-title-wrap">
-          <h2>${modalTitle}</h2>
+          <h2>${escapeHtml(modalTitle)}</h2>
         </div>
-        <button type="button" class="ha-bpmn-modal-close" aria-label="${closeLabel}">&times;</button>
+        <button type="button" class="ha-bpmn-modal-close" aria-label="${escapeHtml(closeLabel)}">&times;</button>
       </div>
       <div class="ha-bpmn-modal-body">
-        <p class="ha-bpmn-modal-intro">${modalIntro}</p>
+        <p class="ha-bpmn-modal-intro">${escapeHtml(modalIntro)}</p>
         <div class="ha-template-grid" id="ha-template-grid-container">
           ${renderCards(selectedLang)}
         </div>
@@ -3556,6 +3551,7 @@ export const showTemplateModal = (onSelect, i18n = {}) => {
     modal.remove();
     document.removeEventListener('keydown', handleKey);
   };
+  modal.__haCloseModal = closeModal;
 
   const handleKey = (e) => {
     if (e.key === 'Escape') closeModal();
@@ -3601,7 +3597,13 @@ export const showTemplateModal = (onSelect, i18n = {}) => {
  */
 export function showQuestConfirmModal(onConfirm, options = {}) {
   const existing = document.getElementById('ha-bpmn-quest-confirm-modal');
-  if (existing) existing.remove();
+  if (existing) {
+    if (typeof existing.__haCloseModal === 'function') {
+      existing.__haCloseModal();
+    } else {
+      existing.remove();
+    }
+  }
 
   let selectedLang = resolveLang(options.lang || 'de');
   const isReload = !!options.isReload;
@@ -3613,21 +3615,21 @@ export function showQuestConfirmModal(onConfirm, options = {}) {
   let s = getConfirmModalStrings(isReload, selectedLang);
 
   const langOptionsHtml = SUPPORTED_LANGS.map(l => `
-    <option value="${l.code}" ${l.code === selectedLang ? 'selected' : ''}>${l.label}</option>
+    <option value="${escapeHtml(l.code)}" ${l.code === selectedLang ? 'selected' : ''}>${escapeHtml(l.label)}</option>
   `).join('');
 
   modal.innerHTML = `
     <div class="ha-bpmn-modal-dialog ha-bpmn-quest-confirm-dialog" style="max-width: 540px;">
       <div class="ha-bpmn-modal-header">
-        <h2 style="font-size: 16px; font-weight: 700; margin: 0; color: #1e293b;">${s.title}</h2>
-        <button type="button" class="ha-bpmn-modal-close" aria-label="${s.btnCancel}">&times;</button>
+        <h2 style="font-size: 16px; font-weight: 700; margin: 0; color: #1e293b;">${escapeHtml(s.title)}</h2>
+        <button type="button" class="ha-bpmn-modal-close" aria-label="${escapeHtml(s.btnCancel)}">&times;</button>
       </div>
       <div class="ha-bpmn-modal-body" style="padding: 20px;">
         <p class="ha-quest-modal-intro" style="font-size: 13px; line-height: 1.6; color: #334155; margin-bottom: 18px;">${s.intro}</p>
 
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px;">
           <label for="ha-quest-lang-select" style="display: block; font-weight: 600; font-size: 12px; margin-bottom: 6px; color: #0f172a;">
-            🌐 <span class="ha-quest-lang-label-text">${s.langLabel}</span>
+            🌐 <span class="ha-quest-lang-label-text">${escapeHtml(s.langLabel)}</span>
           </label>
           <select id="ha-quest-lang-select" class="ha-template-lang-select" style="width: 100%; height: 36px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px;">
             ${langOptionsHtml}
@@ -3635,8 +3637,8 @@ export function showQuestConfirmModal(onConfirm, options = {}) {
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="button button-secondary ha-btn-quest-cancel">${s.btnCancel}</button>
-          <button type="button" class="button button-primary ha-btn-quest-confirm" style="font-weight: 700;">${s.btnConfirm}</button>
+          <button type="button" class="button button-secondary ha-btn-quest-cancel">${escapeHtml(s.btnCancel)}</button>
+          <button type="button" class="button button-primary ha-btn-quest-confirm" style="font-weight: 700;">${escapeHtml(s.btnConfirm)}</button>
         </div>
       </div>
     </div>
@@ -3663,6 +3665,7 @@ export function showQuestConfirmModal(onConfirm, options = {}) {
     modal.remove();
     document.removeEventListener('keydown', handleKey);
   };
+  modal.__haCloseModal = closeModal;
 
   const handleKey = (e) => {
     if (e.key === 'Escape') closeModal();

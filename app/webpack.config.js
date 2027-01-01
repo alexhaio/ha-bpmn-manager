@@ -9,10 +9,16 @@ export default (env, argv) => {
   const isProduction = argv.mode === 'production';
 
   return {
-    entry: path.resolve(__dirname, 'src', 'app.js'),
+    entry: {
+      'frontend-viewer': path.resolve(__dirname, 'src', 'entries', 'frontend-viewer.js'),
+      'admin-modeler': path.resolve(__dirname, 'src', 'entries', 'admin-modeler.js'),
+      'settings-cert': path.resolve(__dirname, 'src', 'entries', 'settings-cert.js')
+    },
     output: {
-      filename: 'js/bpmn-bundle.min.js',
+      filename: 'js/[name].min.js',
+      chunkFilename: 'js/chunks/[name].[contenthash:8].js',
       path: path.resolve(__dirname, '..', 'plugin', 'assets'),
+      publicPath: 'auto',
       clean: false
     },
     module: {
@@ -46,7 +52,8 @@ export default (env, argv) => {
     },
     plugins: [
       new MiniCssExtractPlugin({
-        filename: 'css/bpmn-bundle.min.css'
+        filename: 'css/[name].min.css',
+        chunkFilename: 'css/chunks/[name].[contenthash:8].css'
       })
     ],
     mode: isProduction ? 'production' : 'development',

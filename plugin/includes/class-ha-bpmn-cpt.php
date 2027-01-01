@@ -42,6 +42,7 @@ class CPT {
 		add_action( 'add_meta_boxes', [ $this, 'remove_unwanted_metaboxes' ], 99 );
 		add_filter( 'wp_insert_post_data', [ $this, 'filter_post_data_before_save' ], 10, 2 );
 		add_action( 'save_post_' . HA_BPMN_POST_TYPE, [ $this, 'save_diagram_meta' ], 10, 2 );
+		add_action( 'wp_restore_post_revision', [ $this, 'invalidate_svg_cache' ], 10, 1 );
 
 		// Force Author metabox to sidebar in user-saved meta-box-order
 		add_filter( 'get_user_option_meta-box-order_' . HA_BPMN_POST_TYPE, [ $this, 'filter_meta_box_order' ] );
@@ -58,6 +59,7 @@ class CPT {
 		add_action( 'wp_ajax_ha_bpmn_save_uninstall_setting', [ $this, 'ajax_save_uninstall_setting' ] );
 		add_action( 'admin_action_ha_bpmn_duplicate', [ $this, 'handle_duplicate_diagram' ] );
 		add_action( 'admin_notices', [ $this, 'render_duplicate_notice' ] );
+		add_action( 'admin_notices', [ $this, 'render_xml_validation_notice' ] );
 
 		// Admin Post List Columns & Row Actions
 		add_filter( 'manage_' . HA_BPMN_POST_TYPE . '_posts_columns', [ $this, 'add_custom_columns' ] );
@@ -366,7 +368,7 @@ class CPT {
 		$existing_xml = '';
 		if ( is_array( $content ) && ! empty( $content['xml'] ) ) {
 			$existing_xml = $content['xml'];
-		} elseif ( ! empty( $post->post_content ) && false !== strpos( $post->post_content, '<bpmn:' ) ) {
+		} elseif ( ! empty( $post->post_content ) && self::is_raw_bpmn_xml( $post->post_content ) ) {
 			$existing_xml = $post->post_content;
 		}
 
@@ -578,8 +580,9 @@ class CPT {
 			return $data;
 		}
 
+		$raw_submitted = isset( $_POST['bpmn_xml'] );
 		$sanitized_xml = '';
-		if ( isset( $_POST['bpmn_xml'] ) ) {
+		if ( $raw_submitted ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated & sanitized via validate_bpmn_xml().
 			$raw_xml       = wp_unslash( $_POST['bpmn_xml'] );
 			$sanitized_xml = $this->validate_bpmn_xml( $raw_xml );
@@ -591,11 +594,25 @@ class CPT {
 				'overlays' => null,
 			];
 
-			$data['post_content'] = wp_slash( wp_json_encode( $data_payload, JSON_UNESCAPED_UNICODE ) );
-		} elseif ( $post_id ) {
-			$existing_post = get_post( $post_id );
-			if ( $existing_post && ! empty( $existing_post->post_content ) ) {
-				$data['post_content'] = wp_slash( $existing_post->post_content );
+			$encoded = wp_json_encode( $data_payload, JSON_UNESCAPED_UNICODE );
+			if ( false !== $encoded ) {
+				$data['post_content'] = wp_slash( $encoded );
+			} elseif ( $post_id ) {
+				$this->set_xml_validation_error( __( 'BPMN XML could not be encoded for storage. Previous diagram content was kept.', 'ha-bpmn-manager' ) );
+				$existing_post = get_post( $post_id );
+				if ( $existing_post && ! empty( $existing_post->post_content ) ) {
+					$data['post_content'] = wp_slash( $existing_post->post_content );
+				}
+			}
+		} else {
+			if ( $raw_submitted && '' !== trim( (string) $raw_xml ) ) {
+				$this->set_xml_validation_error( __( 'Submitted BPMN XML was invalid and rejected. Previous diagram content was kept.', 'ha-bpmn-manager' ) );
+			}
+			if ( $post_id ) {
+				$existing_post = get_post( $post_id );
+				if ( $existing_post && ! empty( $existing_post->post_content ) ) {
+					$data['post_content'] = wp_slash( $existing_post->post_content );
+				}
 			}
 		}
 
@@ -603,10 +620,53 @@ class CPT {
 	}
 
 	/**
-	 * Validates BPMN XML string with XXE protection.
+	 * Checks whether a string contains raw BPMN XML (supporting default, bpmn:, and bpmn2: prefixes).
+	 *
+	 * @param string $content Candidate string.
+	 * @return bool
+	 */
+	public static function is_raw_bpmn_xml( $content ) {
+		if ( ! is_string( $content ) || '' === $content ) {
+			return false;
+		}
+		return 1 === preg_match( '/<(?:[a-z0-9_-]+:)?definitions\b/i', $content );
+	}
+
+	/**
+	 * Stores a short-lived user-scoped XML validation error notice.
+	 *
+	 * @param string $message Error message.
+	 */
+	private function set_xml_validation_error( $message ) {
+		if ( function_exists( 'set_transient' ) && function_exists( 'get_current_user_id' ) ) {
+			set_transient( 'ha_bpmn_xml_error_' . get_current_user_id(), (string) $message, 60 );
+		}
+	}
+
+	/**
+	 * Displays a transient error notice if submitted BPMN XML failed validation.
+	 */
+	public function render_xml_validation_notice() {
+		if ( ! is_admin() || ! function_exists( 'get_transient' ) || ! function_exists( 'get_current_user_id' ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || HA_BPMN_POST_TYPE !== $screen->post_type ) {
+			return;
+		}
+		$key = 'ha_bpmn_xml_error_' . get_current_user_id();
+		$msg = get_transient( $key );
+		if ( ! empty( $msg ) ) {
+			delete_transient( $key );
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( (string) $msg ) . '</p></div>';
+		}
+	}
+
+	/**
+	 * Validates BPMN XML string with XXE protection and UTF-8 normalization.
 	 *
 	 * @param string $xml Raw XML string.
-	 * @return string Validated XML or empty string on failure.
+	 * @return string Validated UTF-8 XML or empty string on failure.
 	 */
 	private function validate_bpmn_xml( $xml ) {
 		$xml = trim( (string) $xml );
@@ -618,8 +678,18 @@ class CPT {
 			return '';
 		}
 
-		if ( false === strpos( $xml, 'definitions' ) ) {
+		if ( ! self::is_raw_bpmn_xml( $xml ) ) {
 			return '';
+		}
+
+		// Convert legacy non-UTF-8 encodings (e.g. ISO-8859-1) safely before wp_json_encode().
+		if ( function_exists( 'mb_check_encoding' ) && ! mb_check_encoding( $xml, 'UTF-8' ) ) {
+			if ( function_exists( 'mb_convert_encoding' ) ) {
+				$xml = mb_convert_encoding( $xml, 'UTF-8', 'ISO-8859-1, Windows-1252, UTF-8' );
+				$xml = preg_replace( '/(encoding\s*=\s*[\'\"])[^\'\"]+([\'\"])/i', '$1UTF-8$2', $xml, 1 );
+			} else {
+				return '';
+			}
 		}
 
 		$prev_entity_loader = null;
@@ -637,7 +707,7 @@ class CPT {
 			libxml_disable_entity_loader( $prev_entity_loader );
 		}
 
-		if ( false === $doc ) {
+		if ( false === $doc || 'definitions' !== strtolower( $doc->getName() ) ) {
 			return '';
 		}
 
@@ -680,6 +750,11 @@ class CPT {
 	 * @return array Sanitized settings.
 	 */
 	public function sanitize_plugin_settings( $input ) {
+		if ( ! is_array( $input ) ) {
+			$input = [];
+		}
+
+		$existing  = self::get_plugin_settings();
 		$sanitized = self::get_default_settings();
 		$checkbox_keys = [
 			'enable_categories',
@@ -713,7 +788,6 @@ class CPT {
 			'cert_intro_text',
 			'cert_custom_dedication',
 			'cert_color_theme',
-			'cert_custom_color',
 			'cert_seal_text',
 			'cert_signature_mode',
 			'cert_signer_name',
@@ -727,6 +801,40 @@ class CPT {
 			if ( isset( $input[ $t_key ] ) ) {
 				$sanitized[ $t_key ] = sanitize_text_field( $input[ $t_key ] );
 			}
+		}
+
+		// Preserve existing seal text when omitted from form submission.
+		if ( ! array_key_exists( 'cert_seal_text', $input ) && isset( $existing['cert_seal_text'] ) ) {
+			$sanitized['cert_seal_text'] = sanitize_text_field( $existing['cert_seal_text'] );
+		}
+
+		// Validate hex color safely.
+		if ( isset( $input['cert_custom_color'] ) ) {
+			$raw_color = trim( (string) $input['cert_custom_color'] );
+			$hex_color = function_exists( 'sanitize_hex_color' )
+				? sanitize_hex_color( $raw_color )
+				: ( preg_match( '/^#([a-f0-9]{3}|[a-f0-9]{6})$/i', $raw_color ) ? $raw_color : '' );
+			$sanitized['cert_custom_color'] = $hex_color ? $hex_color : '#bf953f';
+		}
+
+		// Enforce enum allowlists.
+		$allowed_langs = [
+			'auto', 'de', 'en', 'es', 'fr', 'it', 'pt', 'nl', 'pl', 'ru',
+			'ja', 'zh', 'zh_TW', 'sv', 'da', 'nb', 'fi', 'cs', 'tr', 'el',
+			'hu', 'ro', 'uk', 'ar', 'id', 'ko', 'gd', 'futhark', 'navi', 'sa', 'sux', 'egy',
+		];
+		if ( ! in_array( $sanitized['default_template_lang'], $allowed_langs, true ) ) {
+			$sanitized['default_template_lang'] = 'auto';
+		}
+		if ( ! in_array( $sanitized['cert_title_mode'], [ 'dynamic', 'custom' ], true ) ) {
+			$sanitized['cert_title_mode'] = 'dynamic';
+		}
+		$allowed_themes = [ 'honor_adaptive', 'classic_gold', 'corporate_navy', 'emerald_green', 'custom' ];
+		if ( ! in_array( $sanitized['cert_color_theme'], $allowed_themes, true ) ) {
+			$sanitized['cert_color_theme'] = 'honor_adaptive';
+		}
+		if ( ! in_array( $sanitized['cert_signature_mode'], [ 'single', 'dual' ], true ) ) {
+			$sanitized['cert_signature_mode'] = 'single';
 		}
 
 		$url_keys = [
@@ -753,7 +861,7 @@ class CPT {
 			$sanitized['frontend_default_height'] = (string) $height;
 		}
 
-		// Sync legacy bpmn_module_settings for backward compatibility
+		// Sync legacy bpmn_module_settings for backward compatibility (non-autoloaded).
 		update_option(
 			'bpmn_module_settings',
 			[
@@ -761,7 +869,8 @@ class CPT {
 				'minimap'    => $sanitized['module_minimap'],
 				'linter'     => $sanitized['module_linter'],
 				'properties' => $sanitized['module_properties'],
-			]
+			],
+			false
 		);
 
 		return $sanitized;
@@ -1628,6 +1737,20 @@ class CPT {
 
 							<div class="ha-setting-row">
 								<div class="ha-setting-info">
+									<label class="ha-setting-label" for="cert_seal_text">
+										<?php esc_html_e( 'Official Seal Text (Optional)', 'ha-bpmn-manager' ); ?>
+									</label>
+									<p class="ha-setting-desc">
+										<?php esc_html_e( 'Custom embossed ring text around the dynamic vector medallion (when no seal image is set).', 'ha-bpmn-manager' ); ?>
+									</p>
+								</div>
+								<div class="ha-setting-control">
+									<input type="text" id="cert_seal_text" name="ha_bpmn_settings[cert_seal_text]" value="<?php echo esc_attr( $settings['cert_seal_text'] ); ?>" class="regular-text" placeholder="<?php echo esc_attr__( 'e.g. CERTIFIED • BPMN 2.0 •', 'ha-bpmn-manager' ); ?>" />
+								</div>
+							</div>
+
+							<div class="ha-setting-row">
+								<div class="ha-setting-info">
 									<label class="ha-setting-label" for="cert_watermark_image">
 										<?php esc_html_e( 'Background Watermark (Optional)', 'ha-bpmn-manager' ); ?>
 									</label>
@@ -1706,141 +1829,6 @@ class CPT {
 				</div>
 			</form>
 		</div>
-
-		<script>
-		document.addEventListener('DOMContentLoaded', function() {
-			var tabButtons = document.querySelectorAll('.ha-tab-btn');
-			var tabContents = document.querySelectorAll('.ha-tab-content');
-
-			function switchTab(tabId) {
-				tabButtons.forEach(function(btn) {
-					btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
-				});
-				tabContents.forEach(function(content) {
-					content.classList.toggle('active', content.id === tabId);
-				});
-				if (history.replaceState) {
-					var cleanTab = tabId.replace('tab-', '');
-					try {
-						var url = new URL(window.location.href);
-						url.searchParams.set('tab', cleanTab);
-						history.replaceState(null, null, url.toString());
-					} catch (e) {
-						var sep = window.location.search ? '&' : '?';
-						var cleanSearch = window.location.search.replace(/([?&])tab=[^&]*(&|$)/, function(_, p1, p2) {
-							return p2 === '&' ? p1 : '';
-						});
-						sep = cleanSearch ? '&' : '?';
-						history.replaceState(null, null, window.location.protocol + '//' + window.location.host + window.location.pathname + cleanSearch + sep + 'tab=' + encodeURIComponent(cleanTab));
-					}
-				}
-			}
-
-			tabButtons.forEach(function(btn) {
-				btn.addEventListener('click', function() {
-					var tabId = this.getAttribute('data-tab');
-					switchTab(tabId);
-				});
-			});
-
-			if (window.jQuery) {
-				jQuery(document).ready(function($) {
-					if (typeof wp !== 'undefined' && wp.media) {
-						$(document).on('click', '.ha-btn-upload-media', function(e) {
-							e.preventDefault();
-							var btn = $(this);
-							var targetInput = $('#' + btn.data('target'));
-							var targetPreview = $('#' + btn.data('preview'));
-
-							var frame = wp.media({
-								title: 'Bild auswählen',
-								button: { text: 'Verwenden' },
-								multiple: false
-							});
-
-							frame.on('select', function() {
-								var attachment = frame.state().get('selection').first().toJSON();
-								targetInput.val(attachment.url);
-								if (targetPreview.length) {
-									targetPreview.attr('src', attachment.url).show();
-								}
-							});
-
-							frame.open();
-						});
-
-						$(document).on('click', '.ha-btn-remove-media', function(e) {
-							e.preventDefault();
-							var btn = $(this);
-							var targetInput = $('#' + btn.data('target'));
-							var targetPreview = $('#' + btn.data('preview'));
-							targetInput.val('');
-							if (targetPreview.length) {
-								targetPreview.attr('src', '').hide();
-							}
-						});
-					}
-
-					if ($.fn.wpColorPicker) {
-						$('.ha-color-picker').wpColorPicker();
-					}
-
-					// Live Certificate Preview Handler
-					$(document).on('click', '.ha-btn-preview-cert', function(e) {
-						e.preventDefault();
-						if (typeof window.haBpmnShowCertificate !== 'function') {
-							alert('<?php echo esc_js( __( 'Loading certificate module... Please wait a moment.', 'ha-bpmn-manager' ) ); ?>');
-							return;
-						}
-
-						var certConfig = {
-							headerTitle: $('#cert_header_title').val() || '',
-							authorityText: $('#cert_authority_text').val() || 'HA-BPMN Guild Governance',
-							idPrefix: $('#cert_id_prefix').val() || 'HA-BPMN-',
-							titleMode: $('#cert_title_mode').val() || 'dynamic',
-							customTitle: $('#cert_custom_title').val() || '',
-							customSubtitle: $('#cert_custom_subtitle').val() || '',
-							introText: $('#cert_intro_text').val() || '',
-							customDedication: $('#cert_custom_dedication').val() || '',
-							showBadges: $('#cert_show_badges').is(':checked'),
-							signatureMode: $('#cert_signature_mode').val() || 'single',
-							signatureImage: $('#cert_signature_image').val() || '',
-							signerName: $('#cert_signer_name').val() || '',
-							signerTitle: $('#cert_signer_title').val() || '',
-							signatureImage2: $('#cert_signature_image_2').val() || '',
-							signerName2: $('#cert_signer_name_2').val() || '',
-							signerTitle2: $('#cert_signer_title_2').val() || '',
-							sealImage: $('#cert_seal_image').val() || '',
-							watermarkImage: $('#cert_watermark_image').val() || '',
-							colorTheme: $('#cert_color_theme').val() || 'honor_adaptive',
-							customColor: $('#cert_custom_color').val() || '#bf953f'
-						};
-
-						window.haBpmnShowCertificate({
-							isPreview: true,
-							userName: '<?php echo esc_js( wp_get_current_user()->display_name ?: 'Max Mustermann' ); ?>',
-							xp: 2000,
-							completedChaptersCount: 6,
-							totalChaptersCount: 6,
-							completedChallenges: [
-								'challenge_orphan',
-								'challenge_deadlock',
-								'challenge_missing_end',
-								'challenge_join_fork',
-								'challenge_implicit_split',
-								'challenge_duplicate_flows',
-								'challenge_missing_start',
-								'challenge_double_start'
-							],
-							totalChallengesCount: 8,
-							certificate: certConfig,
-							lang: '<?php echo esc_js( substr( get_user_locale(), 0, 2 ) ); ?>'
-						});
-					});
-				});
-			}
-		});
-		</script>
 		<?php
 	}
 
@@ -1848,6 +1836,7 @@ class CPT {
 	 * Handle AJAX export of BPMN XML.
 	 */
 	public function handle_export() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified immediately via check_admin_referer().
 		$post_id = isset( $_GET['id'] ) ? (int) $_GET['id'] : 0;
 
 		if ( ! $post_id ) {
@@ -1865,10 +1854,14 @@ class CPT {
 			wp_die( esc_html__( 'Diagram not found.', 'ha-bpmn-manager' ), 404 );
 		}
 
+		if ( post_password_required( $post ) && ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_die( esc_html__( 'This diagram is password protected.', 'ha-bpmn-manager' ), 403 );
+		}
+
 		$content = json_decode( $post->post_content, true );
 		$xml     = is_array( $content ) && ! empty( $content['xml'] ) ? $content['xml'] : '';
 
-		if ( empty( $xml ) && ! empty( $post->post_content ) && false !== strpos( $post->post_content, '<bpmn:' ) ) {
+		if ( empty( $xml ) && ! empty( $post->post_content ) && self::is_raw_bpmn_xml( $post->post_content ) ) {
 			$xml = $post->post_content;
 		}
 
@@ -1901,12 +1894,13 @@ class CPT {
 	public function ajax_save_uninstall_setting() {
 		check_ajax_referer( 'ha_bpmn_deactivate_nonce', 'nonce' );
 
-		if ( ! current_user_can( 'activate_plugins' ) ) {
+		if ( ! current_user_can( 'activate_plugins' ) || ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'ha-bpmn-manager' ) ], 403 );
 		}
 
-		$delete_data = ! empty( $_POST['delete_data'] ) ? '1' : '0';
-		$settings = self::get_plugin_settings();
+		$raw_delete_data = isset( $_POST['delete_data'] ) ? sanitize_text_field( wp_unslash( $_POST['delete_data'] ) ) : '0';
+		$delete_data     = ( '1' === $raw_delete_data ) ? '1' : '0';
+		$settings        = self::get_plugin_settings();
 		$settings['delete_data_on_uninstall'] = $delete_data;
 		update_option( 'ha_bpmn_settings', $settings );
 
@@ -1994,18 +1988,22 @@ class CPT {
 	 */
 	public function add_row_actions( $actions, $post ) {
 		if ( HA_BPMN_POST_TYPE === $post->post_type ) {
-			$export_url = add_query_arg(
-				[
-					'action'   => 'bpmn_export',
-					'id'       => $post->ID,
-					'_wpnonce' => wp_create_nonce( 'bpmn_export_nonce_' . $post->ID ),
-				],
-				admin_url( 'admin-ajax.php' )
-			);
+			$can_access_protected = ! post_password_required( $post ) || current_user_can( 'edit_post', $post->ID );
 
-			$actions['export'] = '<a href="' . esc_url( $export_url ) . '">' . esc_html__( 'Export BPMN', 'ha-bpmn-manager' ) . '</a>';
+			if ( $can_access_protected ) {
+				$export_url = add_query_arg(
+					[
+						'action'   => 'bpmn_export',
+						'id'       => $post->ID,
+						'_wpnonce' => wp_create_nonce( 'bpmn_export_nonce_' . $post->ID ),
+					],
+					admin_url( 'admin-ajax.php' )
+				);
 
-			if ( 'trash' !== $post->post_status && current_user_can( 'edit_posts' ) && current_user_can( 'read_post', $post->ID ) ) {
+				$actions['export'] = '<a href="' . esc_url( $export_url ) . '">' . esc_html__( 'Export BPMN', 'ha-bpmn-manager' ) . '</a>';
+			}
+
+			if ( $can_access_protected && 'trash' !== $post->post_status && current_user_can( 'edit_posts' ) && current_user_can( 'read_post', $post->ID ) ) {
 				$duplicate_url = wp_nonce_url(
 					add_query_arg(
 						[
@@ -2048,19 +2046,34 @@ class CPT {
 			return new \WP_Error( 'ha_bpmn_forbidden', __( 'Permission denied.', 'ha-bpmn-manager' ) );
 		}
 
+		if ( post_password_required( $source_post ) && ! current_user_can( 'edit_post', $source_post_id ) ) {
+			return new \WP_Error( 'ha_bpmn_forbidden', __( 'This diagram is password protected.', 'ha-bpmn-manager' ) );
+		}
+
 		/* translators: %s: original BPMN diagram title. */
 		$new_title = sprintf( __( '%s (Copy)', 'ha-bpmn-manager' ), $source_post->post_title );
 
-		$new_post_id = wp_insert_post(
-			[
-				'post_type'    => HA_BPMN_POST_TYPE,
-				'post_status'  => 'draft',
-				'post_title'   => $new_title,
-				'post_content' => wp_slash( (string) $source_post->post_content ),
-				'post_author'  => get_current_user_id(),
-			],
-			true
-		);
+		// Temporarily bypass wp_filter_post_kses so users without unfiltered_html keep <bpmn:...> XML intact.
+		$kses_priority = function_exists( 'has_filter' ) ? has_filter( 'content_save_pre', 'wp_filter_post_kses' ) : false;
+		if ( false !== $kses_priority ) {
+			remove_filter( 'content_save_pre', 'wp_filter_post_kses', $kses_priority );
+		}
+		try {
+			$new_post_id = wp_insert_post(
+				[
+					'post_type'    => HA_BPMN_POST_TYPE,
+					'post_status'  => 'draft',
+					'post_title'   => $new_title,
+					'post_content' => wp_slash( (string) $source_post->post_content ),
+					'post_author'  => get_current_user_id(),
+				],
+				true
+			);
+		} finally {
+			if ( false !== $kses_priority ) {
+				add_filter( 'content_save_pre', 'wp_filter_post_kses', $kses_priority );
+			}
+		}
 
 		if ( is_wp_error( $new_post_id ) ) {
 			return $new_post_id;
@@ -2135,9 +2148,13 @@ class CPT {
 			return '';
 		}
 
-		// Reject XML DOCTYPE / entity declarations before parsing.
-		$clean = preg_replace( '/<!(?:DOCTYPE|ENTITY)\b[^>]*>/i', '', $raw_svg );
-		if ( ! is_string( $clean ) || '' === trim( $clean ) ) {
+		// Reject XML DOCTYPE / entity declarations immediately.
+		if ( false !== stripos( $raw_svg, '<!DOCTYPE' ) || false !== stripos( $raw_svg, '<!ENTITY' ) ) {
+			return '';
+		}
+
+		$clean = trim( $raw_svg );
+		if ( '' === $clean ) {
 			return '';
 		}
 
@@ -2185,15 +2202,10 @@ class CPT {
 		];
 
 		$uri_attributes = [ 'href', 'xlink:href', 'src', 'action', 'formaction', 'data' ];
+		$url_prop_attrs = [ 'fill', 'stroke', 'marker-start', 'marker-mid', 'marker-end', 'clip-path', 'mask', 'filter' ];
 
-		$sanitize_css = static function( $css ) {
-			$css = (string) $css;
-			// Strip CSS expressions, @import rules, script protocols, and external url(...) references (preserve #local refs).
-			$css = preg_replace( '/@import[^;]*;?/i', '', $css );
-			$css = preg_replace( '/expression\s*\([^)]*\)/i', '', $css );
-			$css = preg_replace( '/-moz-binding\s*:[^;]*;?/i', '', $css );
-			$css = preg_replace( '/(?:javascript|vbscript|data)\s*:/i', '', $css );
-			$css = preg_replace_callback(
+		$sanitize_url_refs = static function( $value ) {
+			return (string) preg_replace_callback(
 				'/url\s*\(\s*([\'\"]?)([^\)\'\"]+)\1\s*\)/i',
 				static function( $m ) {
 					$target = trim( $m[2] );
@@ -2202,9 +2214,18 @@ class CPT {
 					}
 					return 'none';
 				},
-				$css
+				(string) $value
 			);
-			return (string) $css;
+		};
+
+		$sanitize_css = static function( $css ) use ( $sanitize_url_refs ) {
+			$css = (string) $css;
+			// Strip CSS expressions, @import rules, script protocols, and external url(...) references (preserve #local refs).
+			$css = preg_replace( '/@import[^;]*;?/i', '', $css );
+			$css = preg_replace( '/expression\s*\([^)]*\)/i', '', $css );
+			$css = preg_replace( '/-moz-binding\s*:[^;]*;?/i', '', $css );
+			$css = preg_replace( '/(?:javascript|vbscript|data)\s*:/i', '', $css );
+			return $sanitize_url_refs( $css );
 		};
 
 		$nodes = [];
@@ -2247,6 +2268,10 @@ class CPT {
 						}
 					}
 
+					if ( in_array( $local_attr, $url_prop_attrs, true ) && false !== stripos( $val, 'url(' ) ) {
+						$attr->nodeValue = $sanitize_url_refs( $val );
+					}
+
 					if ( 'style' === $local_attr ) {
 						$attr->nodeValue = $sanitize_css( $val );
 					}
@@ -2262,6 +2287,127 @@ class CPT {
 	}
 
 	/**
+	 * Scopes internal SVG IDs and <style> selectors to a wrapper container ID to prevent collisions on multi-diagram pages.
+	 *
+	 * @param string $svg      Sanitized SVG markup.
+	 * @param string $scope_id Unique HTML wrapper element ID.
+	 * @return string Scoped SVG markup.
+	 */
+	public static function scope_static_svg( $svg, $scope_id ) {
+		if ( ! is_string( $svg ) || '' === $svg || ! class_exists( '\DOMDocument' ) ) {
+			return (string) $svg;
+		}
+		$safe_scope = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $scope_id );
+		if ( '' === $safe_scope ) {
+			return $svg;
+		}
+
+		$dom         = new \DOMDocument();
+		$prev_errors = libxml_use_internal_errors( true );
+		$loaded      = $dom->loadXML( $svg, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $prev_errors );
+
+		if ( ! $loaded || ! $dom->documentElement ) {
+			return $svg;
+		}
+
+		$id_map = [];
+		foreach ( $dom->getElementsByTagName( '*' ) as $node ) {
+			if ( $node->hasAttribute( 'id' ) ) {
+				$old_id = $node->getAttribute( 'id' );
+				if ( '' !== $old_id && 0 !== strpos( $old_id, $safe_scope . '-' ) ) {
+					$new_id            = $safe_scope . '-' . $old_id;
+					$id_map[ $old_id ] = $new_id;
+					$node->setAttribute( 'id', $new_id );
+				}
+			}
+		}
+
+		$rewrite_url = static function( $val ) use ( $id_map ) {
+			if ( empty( $id_map ) || false === stripos( $val, 'url(' ) ) {
+				return $val;
+			}
+			return (string) preg_replace_callback(
+				'/url\(\s*#([^\s\)\'\"]+)\s*\)/i',
+				static function( $m ) use ( $id_map ) {
+					return isset( $id_map[ $m[1] ] ) ? 'url(#' . $id_map[ $m[1] ] . ')' : $m[0];
+				},
+				$val
+			);
+		};
+
+		foreach ( $dom->getElementsByTagName( '*' ) as $node ) {
+			$tag = strtolower( $node->localName );
+
+			if ( 'style' === $tag ) {
+				$css = $rewrite_url( (string) $node->textContent );
+				// Scope plain CSS rule selectors to #<scope_id> (leaving @-rules headers untouched).
+				$css = (string) preg_replace_callback(
+					'/([^{}]+)\{([^{}]*)\}/',
+					static function( $m ) use ( $safe_scope ) {
+						$selector_raw = trim( $m[1] );
+						$body         = $m[2];
+						if ( '' === $selector_raw || 0 === strpos( $selector_raw, '@' ) || 'from' === $selector_raw || 'to' === $selector_raw || preg_match( '/^\d+%$/', $selector_raw ) ) {
+							return $m[0];
+						}
+						$parts  = array_map( 'trim', explode( ',', $selector_raw ) );
+						$scoped = [];
+						foreach ( $parts as $sel ) {
+							if ( '' === $sel ) {
+								continue;
+							}
+							if ( 0 === strpos( $sel, '#' . $safe_scope ) ) {
+								$scoped[] = $sel;
+							} else {
+								$scoped[] = '#' . $safe_scope . ' ' . $sel;
+							}
+						}
+						return implode( ', ', $scoped ) . ' {' . $body . '}';
+					},
+					$css
+				);
+				$node->textContent = $css;
+			}
+
+			if ( $node->hasAttributes() ) {
+				foreach ( $node->attributes as $attr ) {
+					$attr_name = strtolower( $attr->nodeName );
+					$val       = (string) $attr->nodeValue;
+
+					if ( ( 'href' === $attr_name || 'xlink:href' === $attr_name ) && 0 === strpos( $val, '#' ) ) {
+						$ref = substr( $val, 1 );
+						if ( isset( $id_map[ $ref ] ) ) {
+							$attr->nodeValue = '#' . $id_map[ $ref ];
+						}
+					} elseif ( false !== stripos( $val, 'url(' ) ) {
+						$attr->nodeValue = $rewrite_url( $val );
+					}
+				}
+			}
+		}
+
+		$result = $dom->saveXML( $dom->documentElement );
+		return is_string( $result ) ? $result : $svg;
+	}
+
+	/**
+	 * Deletes cached static SVG when diagram content changes outside the editor form.
+	 *
+	 * @param int $post_id Diagram post ID.
+	 */
+	public function invalidate_svg_cache( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( ! $post_id ) {
+			return;
+		}
+		$post = get_post( $post_id );
+		if ( $post && HA_BPMN_POST_TYPE === ( $post->post_type ?? '' ) ) {
+			delete_post_meta( $post_id, '_ha_bpmn_svg_cache' );
+		}
+	}
+
+	/**
 	 * Saves cached SVG diagram representation and metadata on post save.
 	 *
 	 * @param int      $post_id Post ID.
@@ -2273,6 +2419,8 @@ class CPT {
 		}
 
 		if ( ! isset( $_POST['bpmn_save_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bpmn_save_nonce'] ) ), 'bpmn_save_action' ) ) {
+			// Programmatic update without editor SVG payload: clear potentially stale SVG cache.
+			delete_post_meta( $post_id, '_ha_bpmn_svg_cache' );
 			return;
 		}
 

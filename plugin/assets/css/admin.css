@@ -1299,31 +1299,44 @@ body.ha-bpmn-zen-mode #wpbody-content {
     border: 1px solid #cbd5e1;
 }
 
+.ha-bpmn-controls-bar .ha-bpmn-mode-switch .button,
 .ha-bpmn-mode-switch .button {
     border: none !important;
     border-radius: 0 !important;
     margin: 0 !important;
-    background: #ffffff;
-    color: #475569;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-weight: 500;
+    padding: 0 11px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
 }
 
+.ha-bpmn-controls-bar .ha-bpmn-mode-switch .button + .button,
 .ha-bpmn-mode-switch .button + .button {
     border-left: 1px solid #cbd5e1 !important;
 }
 
+.ha-bpmn-controls-bar .ha-bpmn-mode-switch .button:hover,
+.ha-bpmn-mode-switch .button:hover {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+.ha-bpmn-controls-bar .ha-bpmn-mode-switch .button.active,
 .ha-bpmn-mode-switch .button.active {
-    background: #2271b1;
-    color: #ffffff;
-    box-shadow: none;
+    background: #2271b1 !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
 }
 
 .ha-bpmn-mode-xml-active .history-controls,
 .ha-bpmn-mode-xml-active .nav-controls,
-.ha-bpmn-mode-xml-active .ha-btn-templates,
 .ha-bpmn-mode-xml-active .ha-btn-autolayout,
 .ha-bpmn-mode-xml-active .ha-btn-search,
 .ha-bpmn-mode-xml-active .ha-btn-toggle-properties {
@@ -1335,10 +1348,12 @@ body.ha-bpmn-zen-mode #wpbody-content {
     flex: 1 1 auto;
     width: 100%;
     height: 100%;
+    min-width: 0;
     min-height: 540px;
     display: flex;
     flex-direction: column;
     background: #ffffff;
+    color: #0f172a;
 }
 
 .ha-bpmn-xml-editor-bar {
@@ -1348,6 +1363,7 @@ body.ha-bpmn-zen-mode #wpbody-content {
     gap: 12px;
     padding: 8px 14px;
     background: #f8fafc;
+    color: #0f172a;
     border-bottom: 1px solid #e2e8f0;
     flex-wrap: wrap;
 }
@@ -1372,8 +1388,10 @@ body.ha-bpmn-zen-mode #wpbody-content {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
+    min-width: 0;
     min-height: 480px;
     overflow: hidden;
+    background: #ffffff;
 }
 
 .ha-bpmn-xml-code-editor {
@@ -1400,4 +1418,62 @@ body.ha-bpmn-zen-mode #wpbody-content {
     font-size: 13px;
     line-height: 1.55;
     border: none;
+    background: #ffffff;
+    color: #0f172a;
+}
+
+/* Modal & Panel dark-color-scheme contrast safety + z-index hierarchy */
+.ha-bpmn-modal-backdrop {
+    z-index: 100100;
+}
+
+.ha-bpmn-modal-dialog {
+    background: #ffffff;
+    color: #0f172a;
+}
+
+/* Responsive Admin Breakpoints */
+@media (max-width: 782px) {
+    .ha-bpmn-controls-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .ha-bpmn-mode-switch {
+        margin-left: 0;
+    }
+
+    .ha-bpmn-xml-editor-wrap,
+    .ha-bpmn-xml-editor-body,
+    .ha-bpmn-xml-code-editor,
+    .ha-bpmn-xml-editor-body .CodeMirror {
+        min-height: 360px;
+    }
+
+    .ha-bpmn-properties-panel-wrap {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .ha-revisions-content {
+        flex-direction: column;
+    }
+
+    .ha-revisions-list-col,
+    .ha-revisions-diff-col {
+        width: 100%;
+        max-width: 100%;
+        border-right: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .ha-bpmn-xml-editor-bar {
+        padding: 8px 10px;
+    }
+
+    .ha-bpmn-xml-editor-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
 }

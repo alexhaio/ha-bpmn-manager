@@ -20,7 +20,7 @@ import { escapeHtml } from './escape-html.js';
  * @param {string} restNonce WordPress REST nonce.
  * @param {Object} i18n Optional dictionary of translated strings.
  */
-export async function openRevisionsModal(modeler, diagramId, restBase, restNonce, i18n = {}) {
+export async function openRevisionsModal(modeler, diagramId, restBase, restNonce, i18n = {}, callbacks = {}) {
   const existingModal = document.getElementById('ha-bpmn-revisions-modal');
   if (existingModal) existingModal.remove();
 
@@ -68,7 +68,16 @@ export async function openRevisionsModal(modeler, diagramId, restBase, restNonce
 
   document.body.appendChild(modal);
 
-  const closeModal = () => modal.remove();
+  const closeModal = () => {
+    modal.remove();
+    document.removeEventListener('keydown', handleKeydown);
+  };
+  const handleKeydown = (e) => {
+    if (e.key === 'Escape') {
+      closeModal();
+    }
+  };
+  document.addEventListener('keydown', handleKeydown);
   modal.querySelector('.ha-bpmn-modal-close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
@@ -105,6 +114,7 @@ export async function openRevisionsModal(modeler, diagramId, restBase, restNonce
   }
 
   let selectedRevision = null;
+  let diffRequestId = 0;
 
   revisions.forEach((rev, idx) => {
     const li = document.createElement('li');
@@ -118,7 +128,7 @@ export async function openRevisionsModal(modeler, diagramId, restBase, restNonce
       listEl.querySelectorAll('.ha-revision-item').forEach(el => el.classList.remove('active'));
       li.classList.add('active');
       selectedRevision = rev;
-      actionsEl.style.display = 'block';
+      actionsEl.style.display = rev.xml ? 'block' : 'none';
       analyzeDiff(rev);
     });
 
@@ -129,14 +139,19 @@ export async function openRevisionsModal(modeler, diagramId, restBase, restNonce
   });
 
   async function analyzeDiff(rev) {
-    summaryEl.innerHTML = '<em>Berechne semantischen Diff...</em>';
+    const currentReqId = ++diffRequestId;
+    const computingMsg = i18n.computingDiff || (isDe ? 'Berechne semantischen Diff...' : 'Computing semantic diff...');
+    summaryEl.innerHTML = `<em>${escapeHtml(computingMsg)}</em>`;
     detailsEl.innerHTML = '';
 
     try {
       const { xml: currentXml } = await modeler.saveXML();
       const pastXml = rev.xml;
 
+      if (currentReqId !== diffRequestId) return;
+
       if (!pastXml) {
+        actionsEl.style.display = 'none';
         summaryEl.innerHTML = `<p>${escapeHtml(i18n.noXmlInRevision || (isDe ? 'In dieser Revision ist keine BPMN-Definition gespeichert.' : 'No BPMN definition is stored in this revision.'))}</p>`;
         return;
       }
@@ -146,6 +161,8 @@ export async function openRevisionsModal(modeler, diagramId, restBase, restNonce
         moddle.fromXML(pastXml),
         moddle.fromXML(currentXml)
       ]);
+
+      if (currentReqId !== diffRequestId) return;
 
       const diffResult = diff(oldDefinitions, newDefinitions);
 
@@ -194,8 +211,24 @@ export async function openRevisionsModal(modeler, diagramId, restBase, restNonce
       : `Do you really want to restore the diagram to revision #${selectedRevision.id} from ${selectedRevision.date}?`;
     if (confirm(confirmPrompt)) {
       try {
+        if (typeof callbacks.onBeforeRestore === 'function') {
+          const ok = await callbacks.onBeforeRestore();
+          if (ok === false) return;
+        }
+        let prevXml = '';
+        try {
+          const prevRes = await modeler.saveXML({ format: true });
+          prevXml = prevRes.xml || '';
+        } catch (_) {}
         await modeler.importXML(selectedRevision.xml);
-        modeler.get('canvas').zoom('fit-viewport', 'auto');
+        const canvas = modeler.get('canvas');
+        if (canvas) {
+          canvas.resized();
+          canvas.zoom('fit-viewport', 'auto');
+        }
+        if (typeof callbacks.onAfterRestore === 'function') {
+          callbacks.onAfterRestore(prevXml, selectedRevision.xml);
+        }
         closeModal();
       } catch (err) {
         const errPrefix = i18n.restoreError || (isDe ? 'Fehler beim Wiederherstellen der Revision:' : 'Error restoring revision:');

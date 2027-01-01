@@ -9,7 +9,9 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-$plugin_uninstall = __DIR__ . '/plugin/uninstall.php';
-if ( file_exists( $plugin_uninstall ) ) {
-	require_once $plugin_uninstall;
-}
+( static function() {
+	$plugin_uninstall = __DIR__ . '/plugin/uninstall.php';
+	if ( file_exists( $plugin_uninstall ) ) {
+		require_once $plugin_uninstall;
+	}
+} )();

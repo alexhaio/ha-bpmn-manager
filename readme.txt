@@ -5,7 +5,7 @@ Donate link: https://www.paypal.com/paypalme/edvhacker/6
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 4.11.1
+Stable tag: 4.12.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -36,7 +36,7 @@ Whether you are managing ISO 9001 quality management (QM) procedures, operationa
 
 == Installation ==
 
-1. Download `ha-bpmn-manager-v4.11.1.zip` from the release page.
+1. Download `ha-bpmn-manager-v4.12.0.zip` from the release page.
 2. In your WordPress Admin dashboard, go to **Plugins -> Add New -> Upload Plugin**.
 3. Select the downloaded ZIP file and click **Install Now**.
 4. Click **Activate Plugin**.
@@ -84,6 +84,11 @@ Yes. All XML imports (both via file upload and canvas drag-and-drop) are validat
 6. **Token Simulation:** Step-by-step execution simulation with speed selection and logging.
 
 == Changelog ==
+
+= 4.12.0 =
+* **Full-Plugin Security & Reliability Audit:** Hardened password protection on BPMN export/duplicate, prevented KSES XML stripping when duplicating diagrams, expanded `CPT::sanitize_svg()` to block external `url(...)` references on presentation attributes and reject `<!DOCTYPE`/`<!ENTITY` immediately, scoped static SVG `<defs>` IDs and `<style>` rules per diagram wrapper, hardened updater redirect host matching via `wp_parse_url()`, added `manage_options` checks to action links & uninstall preference AJAX, validated hex/enum settings, preserved `cert_seal_text` (now configurable in Certificate settings), added XML root/UTF-8 validation with admin error notices, added raw-XML detection for default/`bpmn2:` namespaces, invalidated stale `_ha_bpmn_svg_cache` on revision restore/programmatic updates, added multisite & batched cleanup in `uninstall.php`, and made `single-bpmnm.php` Block-Theme compatible.
+* **Bundle Splitting & Zero-JS Optimization:** Split the single monolith bundle into 3 dedicated Webpack entries (`frontend-viewer.min.js`, `admin-modeler.min.js`, `settings-cert.min.js`) with dynamic `publicPath`, on-demand lazy loading (Templates, Quest HUD, Revisions, Auto-Layout, QM Handbook, XML Editor, Token Simulation, Minimap, Linter, and `bpmn-js-i18n` locale), slimmed frontend `bpmnSettings`, moved Gutenberg block script/nonce registration to `enqueue_block_editor_assets`, removed inline `<script>` from settings HTML, and enabled `<head>` Zero-JS detection for static shortcodes and Gutenberg blocks.
+* **Editor, Quest, Export & Responsive UX:** Added custom `fork-must-merge` bpmnlint rule fixing Challenge 2 deadlock detection, resolved Tier-1 `#inceptorGrad` certificate gradient, added CORS-safe image inlining & print layout fixes for certificates, added `isSwitching` lock and full mode sync in XML Code mode, preserved CDATA in `formatXmlPretty()`, clamped massive PNG canvas dimensions, hardened QM Handbook SVG sanitization, fixed cached-page `X-WP-Nonce` 403 retry on frontend viewers, added `Escape` & responsive CSS breakpoints across admin/frontend/mobile, and removed unused fallback CSS and `color-presets.js`.
 
 = 4.11.1 =
 * **Fix SVGMatrix Non-Finite Scale on XML Apply:** Ensures the BPMN canvas container is made visible and resized before calling `importXML()` and `canvas.zoom('fit-viewport', 'auto')` when switching back from XML Code mode to Visual mode.

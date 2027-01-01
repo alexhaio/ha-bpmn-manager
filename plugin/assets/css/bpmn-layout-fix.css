@@ -780,3 +780,36 @@ button.bjsl-button.bjsl-button-inactive:hover {
     z-index: 5 !important;
 }
 
+/* Mobile Layout Protection: prevent simulation bar, speed bar, log & minimap overlap */
+@media (max-width: 782px) {
+    .bjs-container .bts-toggle-mode {
+        left: 10px !important;
+        bottom: 10px !important;
+        padding: 5px 8px !important;
+        font-size: 11px !important;
+    }
+
+    .bjs-container .bts-palette {
+        left: 10px !important;
+        bottom: 48px !important;
+    }
+
+    .bjs-container .bts-set-animation-speed,
+    .bts-set-animation-speed {
+        left: 10px !important;
+        bottom: 86px !important;
+        max-width: calc(100% - 20px) !important;
+    }
+
+    .bjs-container .bts-log,
+    .bts-log {
+        width: calc(100% - 20px) !important;
+        right: 10px !important;
+        max-height: 45% !important;
+    }
+
+    .djs-minimap.open {
+        display: none !important;
+    }
+}
+

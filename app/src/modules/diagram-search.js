@@ -110,8 +110,17 @@ export function initDiagramSearch(wrap, bpmnInstance, i18n = {}) {
       const elementRegistry = bpmnInstance.get('elementRegistry');
       const canvas = bpmnInstance.get('canvas');
 
+      const skippedTypes = new Set([
+        'bpmn:Process',
+        'bpmn:SequenceFlow',
+        'bpmn:Association',
+        'bpmn:MessageFlow',
+        'bpmn:DataOutputAssociation',
+        'bpmn:DataInputAssociation'
+      ]);
+
       elementRegistry.forEach(el => {
-        if (!el.businessObject || el.type === 'bpmn:Process' || el.type === 'bpmn:SequenceFlow') {
+        if (!el.businessObject || skippedTypes.has(el.type)) {
           return;
         }
 
@@ -119,7 +128,7 @@ export function initDiagramSearch(wrap, bpmnInstance, i18n = {}) {
         const id = (el.id || '').toLowerCase();
         let doc = '';
         if (Array.isArray(el.businessObject.documentation) && el.businessObject.documentation.length > 0) {
-          doc = (el.businessObject.documentation[0]?.text || '').toLowerCase();
+          doc = el.businessObject.documentation.map(d => (d && d.text) || '').join(' ').toLowerCase();
         }
 
         if (name.includes(term) || id.includes(term) || doc.includes(term)) {
@@ -195,8 +204,11 @@ export function initDiagramSearch(wrap, bpmnInstance, i18n = {}) {
     });
   }
 
-  // Global Ctrl+F / Cmd+F shortcut within wrap
+  // Global Ctrl+F / Cmd+F shortcut within wrap (skip while XML CodeMirror mode is active)
   wrap.addEventListener('keydown', (e) => {
+    if (wrap.classList.contains('ha-bpmn-mode-xml-active')) {
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       toggleSearch(true);

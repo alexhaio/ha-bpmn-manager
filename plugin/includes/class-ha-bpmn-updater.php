@@ -54,7 +54,11 @@ class Updater {
 	 * Constructor.
 	 */
 	private function __construct() {
-		$this->maybe_init_puc();
+		if ( function_exists( 'did_action' ) && ! did_action( 'plugins_loaded' ) ) {
+			add_action( 'plugins_loaded', [ $this, 'maybe_init_puc' ] );
+		} else {
+			$this->maybe_init_puc();
+		}
 
 		// Ensure "Nach Updates suchen" (Check for updates) is always present in plugins.php row meta
 		add_filter( 'plugin_row_meta', [ $this, 'filter_plugin_row_meta' ], 20, 2 );
@@ -119,9 +123,12 @@ class Updater {
 			// Ensure GitHub API release assets request octet-stream
 			add_filter( 'http_request_args', [ $this, 'filter_github_asset_download_args' ], 10, 2 );
 
-			// Strip Authorization header on external storage redirects (AWS S3 / Azure)
+			// Strip Authorization header on external storage redirects (AWS S3 / Azure) using exact host matching.
 			$strip_redirect_auth = static function( &$location, &$headers = null ) {
-				if ( is_string( $location ) && false === strpos( $location, 'api.github.com' ) && false === strpos( $location, 'github.com' ) ) {
+				$host = is_string( $location )
+					? strtolower( (string) wp_parse_url( $location, PHP_URL_HOST ) )
+					: '';
+				if ( ! in_array( $host, [ 'api.github.com', 'github.com' ], true ) ) {
 					if ( is_array( $headers ) && isset( $headers['Authorization'] ) ) {
 						unset( $headers['Authorization'] );
 					}
@@ -239,6 +246,10 @@ class Updater {
 	public function filter_plugin_action_links( $actions ) {
 		if ( ! is_array( $actions ) ) {
 			$actions = [];
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return $actions;
 		}
 
 		$settings_url  = admin_url( 'edit.php?post_type=' . HA_BPMN_POST_TYPE . '&page=' . HA_BPMN_POST_TYPE . '_settings' );

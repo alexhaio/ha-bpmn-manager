@@ -29,6 +29,13 @@ class Achievements {
 	}
 
 	/**
+	 * Cached latest published BPMN diagram post ID for the current request.
+	 *
+	 * @var int|null
+	 */
+	private static $cached_latest_bpmn_id = null;
+
+	/**
 	 * Ermittelt die ideale Ziel-URL, auf die der Lernende klicken muss, um den Fortschritt fortzusetzen.
 	 *
 	 * @param string $task_key    Aufgaben-Schlüssel (z. B. 'c1_toggle_sim')
@@ -48,18 +55,21 @@ class Achievements {
 			] ), $url );
 		}
 
-		// 2. Priorität: Das zuletzt veröffentlichte BPMN-Diagramm im Frontend
-		$latest_bpmn = get_posts( [
-			'post_type'      => HA_BPMN_POST_TYPE,
-			'post_status'    => 'publish',
-			'numberposts'    => 1,
-			'fields'         => 'ids',
-			'orderby'        => 'date',
-			'order'          => 'DESC',
-		] );
+		// 2. Priorität: Das zuletzt veröffentlichte BPMN-Diagramm im Frontend (pro Request gecacht)
+		if ( null === self::$cached_latest_bpmn_id ) {
+			$latest_bpmn = get_posts( [
+				'post_type'   => HA_BPMN_POST_TYPE,
+				'post_status' => 'publish',
+				'numberposts' => 1,
+				'fields'      => 'ids',
+				'orderby'     => 'date',
+				'order'       => 'DESC',
+			] );
+			self::$cached_latest_bpmn_id = ! empty( $latest_bpmn ) ? (int) $latest_bpmn[0] : 0;
+		}
 
-		if ( ! empty( $latest_bpmn ) ) {
-			$permalink = get_permalink( $latest_bpmn[0] );
+		if ( self::$cached_latest_bpmn_id > 0 ) {
+			$permalink = get_permalink( self::$cached_latest_bpmn_id );
 			if ( $permalink ) {
 				return add_query_arg( array_filter( [
 					'quest'   => '1',
@@ -71,14 +81,26 @@ class Achievements {
 
 		// 3. Priorität: Im WP-Admin, falls der Benutzer Modellierungs-Rechte hat
 		if ( current_user_can( 'edit_posts' ) ) {
-			if ( ! empty( $latest_bpmn ) ) {
-				return admin_url( 'post.php?post=' . $latest_bpmn[0] . '&action=edit&quest=1' . ( $task_key ? '&task=' . $task_key : '' ) );
+			if ( self::$cached_latest_bpmn_id > 0 && current_user_can( 'edit_post', self::$cached_latest_bpmn_id ) ) {
+				return add_query_arg( array_filter( [
+					'post'   => self::$cached_latest_bpmn_id,
+					'action' => 'edit',
+					'quest'  => '1',
+					'task'   => $task_key,
+				] ), admin_url( 'post.php' ) );
 			}
-			return admin_url( 'post-new.php?post_type=' . HA_BPMN_POST_TYPE . '&quest=1' . ( $task_key ? '&task=' . $task_key : '' ) );
+			return add_query_arg( array_filter( [
+				'post_type' => HA_BPMN_POST_TYPE,
+				'quest'     => '1',
+				'task'      => $task_key,
+			] ), admin_url( 'post-new.php' ) );
 		}
 
 		// Fallback: Startseite mit Query-Param
-		return home_url( '/?post_type=' . HA_BPMN_POST_TYPE . '&quest=1' );
+		return add_query_arg( [
+			'post_type' => HA_BPMN_POST_TYPE,
+			'quest'     => '1',
+		], home_url( '/' ) );
 	}
 
 	/**
@@ -98,7 +120,7 @@ class Achievements {
 				$chap_key = $task['chapter_key'] ?? 'chapter1';
 				$task['source']       = 'ha-bpmn-manager';
 				$task['source_name']  = 'HA-BPMN-Manager';
-				$task['source_label'] = 'BPMN 2.0 Prozess-Studio';
+				$task['source_label'] = __( 'BPMN 2.0 Process Studio', 'ha-bpmn-manager' );
 				$task['source_icon']  = '📐';
 				$task['source_color'] = '#1d4ed8';
 				$task['source_bg']    = '#eff6ff';
@@ -124,7 +146,7 @@ class Achievements {
 		$sources['ha-bpmn-manager'] = [
 			'id'           => 'ha-bpmn-manager',
 			'name'         => 'HA-BPMN-Manager',
-			'label'        => 'BPMN 2.0 Prozess-Studio',
+			'label'        => __( 'BPMN 2.0 Process Studio', 'ha-bpmn-manager' ),
 			'icon'         => '📐',
 			'color'        => '#1d4ed8',
 			'bg'           => '#eff6ff',

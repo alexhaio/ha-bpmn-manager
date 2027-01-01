@@ -50,9 +50,15 @@ export class QuestHUD {
     this.xp = 100;
     this.hudElement = null;
 
-    // Load persisted progress from localStorage
+    // User-scoped localStorage key prevents cross-user progress bleed in shared browsers
+    const userId = (typeof window !== 'undefined' && window.bpmnSettings && window.bpmnSettings.achievementApi && window.bpmnSettings.achievementApi.userId)
+      ? String(window.bpmnSettings.achievementApi.userId)
+      : 'anon';
+    this.storageKey = `ha_bpmn_quest_save_${userId}`;
+
+    // Load persisted progress from localStorage (migrating legacy key once if needed)
     try {
-      const saved = localStorage.getItem('ha_bpmn_quest_save');
+      const saved = localStorage.getItem(this.storageKey) || localStorage.getItem('ha_bpmn_quest_save');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (typeof parsed.xp === 'number') this.xp = parsed.xp;
@@ -522,7 +528,7 @@ export class QuestHUD {
 
   saveProgress() {
     try {
-      localStorage.setItem('ha_bpmn_quest_save', JSON.stringify({
+      localStorage.setItem(this.storageKey, JSON.stringify({
         xp: this.xp,
         completedChapters: Array.from(this.completedChapters),
         completedChallenges: Array.from(this.completedChallenges),
@@ -553,11 +559,16 @@ export class QuestHUD {
             }
           });
         }
-        if (data.profile && typeof data.profile.total_xp === 'number' && data.profile.total_xp > this.xp) {
-          this.xp = data.profile.total_xp;
-          updated = true;
-        }
+        // Recompute completedChapters consistently from synced subtasks (do not overwrite Quest XP with global API total_xp).
         if (updated) {
+          this.chapters.forEach((chap, idx) => {
+            if (Array.isArray(chap.subtasks) && chap.subtasks.length > 0) {
+              const allDone = chap.subtasks.every(st => this.completedSubtasks.has(st.id));
+              if (allDone) {
+                this.completedChapters.add(idx);
+              }
+            }
+          });
           this.saveProgress();
           this.render();
           this.bindEvents();
@@ -598,7 +609,7 @@ export class QuestHUD {
       body: JSON.stringify({
         xp: amount,
         source: 'ha-bpmn-manager',
-        reason: 'BPMN Quest Fortgang'
+        reason: this.t('xpReason') || (this.isDe ? 'BPMN Quest Fortgang' : 'BPMN Quest progress')
       })
     }).catch(e => console.debug('[HA-BPMN] XP report skipped:', e));
   }
@@ -775,15 +786,18 @@ export class QuestHUD {
           }
           if (!this._simModeActive) {
             this._simModeActive = true;
-            try {
-              const canvas = this.modeler.get('canvas');
-              const z = canvas.zoom();
-              if (typeof z === 'number' && !isNaN(z) && z > 0) {
-                // Two zoom steps out (0.72 provides 2 comfortable overview steps out)
-                canvas.zoom(z * 0.72);
+            if (!this._simZoomAdjustedOnce) {
+              this._simZoomAdjustedOnce = true;
+              try {
+                const canvas = this.modeler.get('canvas');
+                const z = canvas.zoom();
+                if (typeof z === 'number' && !isNaN(z) && z > 0) {
+                  this._preSimZoom = z;
+                  canvas.zoom(z * 0.72);
+                }
+              } catch (err) {
+                console.warn('[HA-BPMN] Failed to adjust zoom on token simulation start:', err);
               }
-            } catch (err) {
-              console.warn('[HA-BPMN] Failed to adjust zoom on token simulation start:', err);
             }
           }
         } else {
@@ -885,18 +899,9 @@ export class QuestHUD {
 
           const gatewayShape = e.target.closest('[data-element-id="Gateway_XorChoice"]');
           if (gatewayShape) {
-            try {
-              const tokenSim = this.modeler.get('tokenSimulation', false);
-              const egSettings = this.modeler.get('exclusiveGatewaySettings', false);
-              const elementRegistry = this.modeler.get('elementRegistry', false);
-              if (tokenSim && tokenSim.isActive() && egSettings && elementRegistry) {
-                const gw = elementRegistry.get('Gateway_XorChoice');
-                if (gw) {
-                  egSettings.setSequenceFlow(gw);
-                  setTimeout(() => checkGatewaySwitched(), 60);
-                }
-              }
-            } catch (err) {}
+            // Do not call egSettings.setSequenceFlow(gw) directly here (bpmn-js-token-simulation
+            // already handles gateway click toggles; calling it twice flips the branch back).
+            setTimeout(() => checkGatewaySwitched(), 80);
           }
         }
       }, true);
@@ -1803,7 +1808,7 @@ export class QuestHUD {
           <div class="ha-quest-header-left">
             <span class="ha-quest-logo">${honor.tier === 5 ? '💎' : '🎮'}</span>
             <div class="ha-quest-title-wrap">
-              <h4 class="ha-quest-app-title">BPMN-Quest • Studio Companion</h4>
+              <h4 class="ha-quest-app-title">${escapeHtml(this.t('appTitle') || 'BPMN-Quest • Studio Companion')}</h4>
               <div class="ha-quest-xp-bar" title="${escapeHtml(nextTierInfo)}">
                 <span class="ha-quest-xp-label" style="color:${honor.badgeColor};">⭐ ${this.xp} XP • ${escapeHtml(honor.shortLabel)}</span>
                 <span class="ha-quest-rank-label">👑 ${escapeHtml(honor.guildTitle)}</span>
@@ -1975,18 +1980,18 @@ export class QuestHUD {
         }).join('')}
 
         <div class="ha-quest-linter-status-bar">
-          <span class="ha-quest-linter-msg">${this.getInitialLinterMsg()}</span>
+          <span class="ha-quest-linter-msg">${escapeHtml(this.getInitialLinterMsg())}</span>
           <button type="button" class="button ha-quest-btn-check-lint">
-            ⚡ ${this.t('checkNow')}
+            ⚡ ${escapeHtml(this.t('checkNow'))}
           </button>
         </div>
 
         <div class="ha-quest-reset-wrap">
-          <button type="button" class="ha-quest-btn-link-reload-template" title="${this.t('reloadTemplateOnlyTooltip')}">
-            📄 ${this.t('reloadTemplateOnly')}
+          <button type="button" class="ha-quest-btn-link-reload-template" title="${escapeHtml(this.t('reloadTemplateOnlyTooltip'))}">
+            📄 ${escapeHtml(this.t('reloadTemplateOnly'))}
           </button>
-          <button type="button" class="ha-quest-btn-link-reset" title="${this.t('reloadTemplateAndResetTooltip')}">
-            🔄 ${this.t('reloadTemplateAndReset')}
+          <button type="button" class="ha-quest-btn-link-reset" title="${escapeHtml(this.t('reloadTemplateAndResetTooltip'))}">
+            🔄 ${escapeHtml(this.t('reloadTemplateAndReset'))}
           </button>
         </div>
       </div>
@@ -2252,6 +2257,7 @@ export class QuestHUD {
     this.challengeState = null;
     this.challengeLoading = false;
     try {
+      localStorage.removeItem(this.storageKey);
       localStorage.removeItem('ha_bpmn_quest_save');
     } catch (e) {}
 

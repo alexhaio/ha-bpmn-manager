@@ -2,10 +2,10 @@
 # Copyright (C) 2020-present Alexander Hacker
 msgid ""
 msgstr ""
-"Project-Id-Version: HA-BPMN-Manager 4.8.7\n"
+"Project-Id-Version: HA-BPMN-Manager 4.12.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ha-bpmn-manager\n"
-"POT-Creation-Date: 2026-11-09 17:44+0000\n"
-"PO-Revision-Date: 2026-11-09 17:44+0000\n"
+"POT-Creation-Date: 2027-01-01 17:00+0000\n"
+"PO-Revision-Date: 2027-01-01 17:00+0000\n"
 "Last-Translator: Alexander Hacker <alex@seo-hacker.de>\n"
 "Language-Team: pl_PL\n"
 "Language: pl_PL\n"
@@ -13,7 +13,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: HA-BPMN-Manager i18n Toolkit\n"
-""
 
 msgid "Continue in BPMN Studio ▶"
 msgstr "Continue in BPMN Studio ▶"
@@ -1067,4 +1066,31 @@ msgstr "Root element must be <bpmn:definitions>."
 
 msgid "Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode."
 msgstr "Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode."
+
+msgid "Use Image"
+msgstr "Use Image"
+
+msgid "Sample User"
+msgstr "Sample User"
+
+msgid "Computing semantic diff..."
+msgstr "Computing semantic diff..."
+
+msgid "BPMN 2.0 Process Studio"
+msgstr "BPMN 2.0 Process Studio"
+
+msgid "Official Seal Text (Optional)"
+msgstr "Official Seal Text (Optional)"
+
+msgid "Custom embossed ring text around the dynamic vector medallion (when no seal image is set)."
+msgstr "Custom embossed ring text around the dynamic vector medallion (when no seal image is set)."
+
+msgid "e.g. CERTIFIED • BPMN 2.0 •"
+msgstr "e.g. CERTIFIED • BPMN 2.0 •"
+
+msgid "BPMN XML could not be encoded for storage. Previous diagram content was kept."
+msgstr "BPMN XML could not be encoded for storage. Previous diagram content was kept."
+
+msgid "Submitted BPMN XML was invalid and rejected. Previous diagram content was kept."
+msgstr "Submitted BPMN XML was invalid and rejected. Previous diagram content was kept."
 

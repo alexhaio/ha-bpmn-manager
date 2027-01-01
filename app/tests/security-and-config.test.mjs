@@ -12,8 +12,11 @@ import {
   sanitizeHexColor,
   sanitizeMediaUrl
 } from '../src/modules/escape-html.js';
-import { COLOR_PRESETS, getColorPresets } from '../src/modules/color-presets.js';
 import { showCertificateModal } from '../src/modules/quest/certificate.js';
+import { isQuestDiagram } from '../src/modules/is-quest-diagram.js';
+import { createForkMustMergeRule, wrapBpmnlintConfig } from '../src/modules/quest/custom-lint-rules.js';
+import { formatXmlPretty } from '../src/modules/xml-editor.js';
+import { computeSafePngDimensions } from '../src/modules/shared-viewer.js';
 
 test('Security Helpers - escapeHtml', () => {
   assert.strictEqual(escapeHtml(null), '');
@@ -47,14 +50,72 @@ test('Security Helpers - sanitizeMediaUrl', () => {
   assert.strictEqual(sanitizeMediaUrl('   '), '');
 });
 
-test('Color Presets - safe Node import without DOM', () => {
-  assert.ok(Array.isArray(COLOR_PRESETS) && COLOR_PRESETS.length >= 4);
-  const presets = getColorPresets();
-  const happy = presets.find((p) => p.id === 'happy');
-  assert.ok(happy && happy.stroke && happy.fill);
+test('isQuestDiagram - lightweight detector', () => {
+  assert.strictEqual(isQuestDiagram('<bpmn:process id="Process_BpmnQuest" />'), true);
+  assert.strictEqual(isQuestDiagram('<bpmn:startEvent id="StartEvent_Quest" />'), true);
+  assert.strictEqual(isQuestDiagram('<bpmn:process id="Process_Approval" />'), false);
+  assert.strictEqual(isQuestDiagram(''), false);
 });
 
-test('Certificate Modal - escapes XSS, normalizes themes, and respects isPreview', () => {
+test('Custom bpmnlint Rule - fork-must-merge detects XOR->AND deadlock', () => {
+  const xorSplit = { id: 'GW_Xor', $type: 'bpmn:ExclusiveGateway', incoming: [], outgoing: [{}, {}] };
+  const taskA = { id: 'Task_A', $type: 'bpmn:Task', incoming: [{ sourceRef: xorSplit }], outgoing: [{}] };
+  const taskB = { id: 'Task_B', $type: 'bpmn:Task', incoming: [{ sourceRef: xorSplit }], outgoing: [{}] };
+  const andJoin = {
+    id: 'GW_AndJoin',
+    $type: 'bpmn:ParallelGateway',
+    incoming: [{ sourceRef: taskA }, { sourceRef: taskB }],
+    outgoing: [{}]
+  };
+
+  const reports = [];
+  const rule = createForkMustMergeRule();
+  rule.check(andJoin, { report: (id, msg) => reports.push({ id, msg }) });
+  assert.strictEqual(reports.length, 1);
+  assert.strictEqual(reports[0].id, 'GW_AndJoin');
+
+  // Balanced AND-split -> AND-join must NOT report an error
+  const andSplit = { id: 'GW_AndSplit', $type: 'bpmn:ParallelGateway', incoming: [], outgoing: [{}, {}] };
+  const okA = { id: 'Task_OK_A', $type: 'bpmn:Task', incoming: [{ sourceRef: andSplit }], outgoing: [{}] };
+  const okB = { id: 'Task_OK_B', $type: 'bpmn:Task', incoming: [{ sourceRef: andSplit }], outgoing: [{}] };
+  const okJoin = {
+    id: 'GW_AndJoinOk',
+    $type: 'bpmn:ParallelGateway',
+    incoming: [{ sourceRef: okA }, { sourceRef: okB }],
+    outgoing: [{}]
+  };
+  const okReports = [];
+  rule.check(okJoin, { report: (id, msg) => okReports.push({ id, msg }) });
+  assert.strictEqual(okReports.length, 0);
+
+  // Wrapper adds fork-must-merge to rules map
+  const wrapped = wrapBpmnlintConfig({
+    resolver: { resolveRule: () => ({ check() {} }), resolveConfig: () => ({}) },
+    config: { rules: { 'no-disconnected': 'error' } }
+  });
+  assert.strictEqual(wrapped.config.rules['fork-must-merge'], 'error');
+  assert.ok(typeof wrapped.resolver.resolveRule('bpmnlint', 'fork-must-merge').check === 'function');
+});
+
+test('XML Editor - formatXmlPretty preserves CDATA verbatim', () => {
+  const raw = '<?xml version="1.0"?><bpmn:definitions id="D1"><bpmn:process id="P1"><bpmn:documentation><![CDATA[Line 1   <keep>  \nLine 2]]></bpmn:documentation></bpmn:process></bpmn:definitions>';
+  const formatted = formatXmlPretty(raw);
+  assert.ok(formatted.includes('<![CDATA[Line 1   <keep>  \nLine 2]]>'), 'CDATA content must remain untouched');
+  assert.ok(formatted.includes('\n  <bpmn:process id="P1">'), 'Nested tags should be indented');
+});
+
+test('Shared Viewer - computeSafePngDimensions clamps massive diagrams', () => {
+  const normal = computeSafePngDimensions(1000, 600, 2, 8192);
+  assert.strictEqual(normal.width, 2000);
+  assert.strictEqual(normal.height, 1200);
+
+  const huge = computeSafePngDimensions(10000, 5000, 2, 8192);
+  assert.ok(huge.width <= 8192 && huge.height <= 8192, 'Massive diagram must clamp inside maxDim');
+  assert.strictEqual(huge.width, 8192);
+  assert.strictEqual(huge.height, 4096);
+});
+
+test('Certificate Modal - escapes XSS, defines #inceptorGrad, normalizes themes, and respects isPreview', () => {
   const appended = [];
   const createEl = (tag) => ({
     tagName: tag.toUpperCase(),
@@ -96,7 +157,8 @@ test('Certificate Modal - escapes XSS, normalizes themes, and respects isPreview
       xp: 1800,
       lang: 'de',
       isPreview: true,
-      completedChapters: [1, 2, 3, 4, 5, 6],
+      completedChaptersCount: 6,
+      totalChaptersCount: 6,
       completedChallenges: ['c1', 'c2'],
       certConfig: {
         colorTheme: 'emerald_green',
@@ -111,6 +173,7 @@ test('Certificate Modal - escapes XSS, normalizes themes, and respects isPreview
     assert.strictEqual(fetchCalled, false, 'Preview mode must NOT POST to credentials/issue API');
 
     const html = appended[0].innerHTML;
+    assert.ok(html.includes('id="inceptorGrad"'), 'Tier-1 #inceptorGrad gradient must be defined');
     assert.ok(!html.includes('<img src=x'), 'XSS payload in userName must be escaped');
     assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'Escaped userName appears safely');
     assert.ok(html.includes('&lt;b&gt;Evil&lt;/b&gt;'), 'Signer name HTML is escaped');

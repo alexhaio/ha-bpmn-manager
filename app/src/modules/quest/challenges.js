@@ -267,9 +267,11 @@ export const LINTER_CHALLENGES = [
   <bpmn:process id="Process_Challenge4" isExecutable="false">
     <bpmn:startEvent id="Start_4A" name="Auftrag Web">
       <bpmn:outgoing>Flow_4_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDef_4A" />
     </bpmn:startEvent>
     <bpmn:startEvent id="Start_4B" name="Auftrag Filiale">
       <bpmn:outgoing>Flow_4_2</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDef_4B" />
     </bpmn:startEvent>
     <bpmn:task id="Task_4A" name="Web-Daten prüfen">
       <bpmn:incoming>Flow_4_1</bpmn:incoming>

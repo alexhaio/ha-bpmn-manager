@@ -67,6 +67,16 @@ class Rest {
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => [ __CLASS__, 'get_diagrams_list' ],
 				'permission_callback' => [ __CLASS__, 'check_list_permission' ],
+				'args'                => [
+					'per_page' => [
+						'default'           => 100,
+						'sanitize_callback' => 'absint',
+					],
+					'search'   => [
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					],
+				],
 			]
 		);
 
@@ -99,7 +109,7 @@ class Rest {
 		$post_id = (int) $request['id'];
 		$post    = get_post( $post_id );
 
-		if ( ! $post || HA_BPMN_POST_TYPE !== $post->post_type ) {
+		if ( ! $post || HA_BPMN_POST_TYPE !== $post->post_type || 'trash' === $post->post_status ) {
 			return new \WP_Error(
 				'ha_bpmn_not_found',
 				__( 'Diagram not found.', 'ha-bpmn-manager' ),
@@ -151,7 +161,7 @@ class Rest {
 
 		if ( ! is_array( $content ) || empty( $content['xml'] ) ) {
 			// If post_content is raw XML directly
-			if ( ! empty( $post->post_content ) && false !== strpos( $post->post_content, '<bpmn:' ) ) {
+			if ( ! empty( $post->post_content ) && CPT::is_raw_bpmn_xml( $post->post_content ) ) {
 				$raw_content = [
 					'xml'      => $post->post_content,
 					'overlays' => null,
@@ -189,18 +199,35 @@ class Rest {
 	/**
 	 * Returns a list of diagrams for selection in Gutenberg or UI widgets.
 	 *
+	 * @param \WP_REST_Request|null $request Optional REST request with per_page and search args.
 	 * @return \WP_REST_Response
 	 */
-	public static function get_diagrams_list() {
-		$posts = get_posts(
-			[
-				'post_type'      => HA_BPMN_POST_TYPE,
-				'post_status'    => [ 'publish', 'draft', 'private' ],
-				'posts_per_page' => 100,
-				'orderby'        => 'title',
-				'order'          => 'ASC',
-			]
-		);
+	public static function get_diagrams_list( $request = null ) {
+		$per_page = 100;
+		$search   = '';
+		if ( $request ) {
+			$req_per_page = (int) $request->get_param( 'per_page' );
+			if ( $req_per_page > 0 ) {
+				$per_page = min( 200, $req_per_page );
+			}
+			$req_search = $request->get_param( 'search' );
+			if ( is_string( $req_search ) ) {
+				$search = sanitize_text_field( $req_search );
+			}
+		}
+
+		$query_args = [
+			'post_type'      => HA_BPMN_POST_TYPE,
+			'post_status'    => [ 'publish', 'draft', 'private' ],
+			'posts_per_page' => $per_page,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+		];
+		if ( '' !== $search ) {
+			$query_args['s'] = $search;
+		}
+
+		$posts = get_posts( $query_args );
 
 		$diagrams = [];
 		foreach ( $posts as $p ) {
@@ -231,7 +258,7 @@ class Rest {
 		$post_id = (int) $request['id'];
 		$post    = get_post( $post_id );
 
-		if ( ! $post || HA_BPMN_POST_TYPE !== $post->post_type ) {
+		if ( ! $post || HA_BPMN_POST_TYPE !== $post->post_type || 'trash' === $post->post_status ) {
 			return new \WP_Error(
 				'ha_bpmn_not_found',
 				__( 'Diagram not found.', 'ha-bpmn-manager' ),
@@ -263,15 +290,23 @@ class Rest {
 			return new \WP_Error( 'ha_bpmn_not_found', __( 'Diagram not found.', 'ha-bpmn-manager' ), [ 'status' => 404 ] );
 		}
 
-		$revs    = wp_get_post_revisions( $post_id );
+		$revs = wp_get_post_revisions( $post_id, [ 'posts_per_page' => 50 ] );
+
+		$date_format = function_exists( 'get_option' )
+			? ( trim( (string) get_option( 'date_format', 'Y-m-d' ) ) . ' ' . trim( (string) get_option( 'time_format', 'H:i' ) ) )
+			: 'Y-m-d H:i';
 
 		$results = [];
 		foreach ( $revs as $rev ) {
-			$xml = '';
+			if ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $rev->ID ) ) {
+				continue;
+			}
+
+			$xml     = '';
 			$content = json_decode( $rev->post_content, true );
 			if ( is_array( $content ) && ! empty( $content['xml'] ) ) {
 				$xml = $content['xml'];
-			} elseif ( ! empty( $rev->post_content ) && false !== strpos( $rev->post_content, '<bpmn:' ) ) {
+			} elseif ( ! empty( $rev->post_content ) && CPT::is_raw_bpmn_xml( $rev->post_content ) ) {
 				$xml = $rev->post_content;
 			}
 
@@ -279,7 +314,7 @@ class Rest {
 
 			$results[] = [
 				'id'     => $rev->ID,
-				'date'   => get_the_time( 'd.m.Y H:i', $rev ),
+				'date'   => get_the_time( $date_format, $rev ),
 				'author' => $author ?: __( 'Unknown', 'ha-bpmn-manager' ),
 				'xml'    => $xml,
 			];

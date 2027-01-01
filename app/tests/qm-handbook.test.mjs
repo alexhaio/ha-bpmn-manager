@@ -77,7 +77,8 @@ test('QM Handbook - Module Interface & Robustness', async (t) => {
     assert.ok(writtenHtml.includes('StartEvent_1'), 'Written HTML includes element ID');
     assert.ok(writtenHtml.includes('Quality Assurance'), 'Written HTML includes resolved Lane');
     assert.ok(writtenHtml.includes('Initiate process'), 'Written HTML includes documentation');
-    assert.ok(writtenHtml.includes('window.print()'), 'Written HTML includes print trigger');
+    assert.ok(writtenHtml.includes('id="ha-handbook-print-btn"'), 'Written HTML includes CSP-safe print button');
+    assert.ok(!writtenHtml.includes('onclick="window.print()"'), 'Written HTML omits inline onclick handler');
   });
 
   await t.test('accepts custom i18n dictionary and uses custom labels', async () => {

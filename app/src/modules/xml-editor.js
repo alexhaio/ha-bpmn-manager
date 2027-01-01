@@ -70,7 +70,9 @@ export function validateBpmnXmlClient(xml, messages = {}) {
 }
 
 /**
- * Formats BPMN XML with clean 2-space indentation while preserving single-line text elements.
+ * Formats BPMN XML with clean 2-space indentation while preserving CDATA sections,
+ * comments, XML declarations, and text node content verbatim (including whitespace
+ * and escaped/literal characters inside elements).
  *
  * @param {string} xml Raw XML string.
  * @return {string} Formatted XML string.
@@ -80,31 +82,62 @@ export function formatXmlPretty(xml) {
     return '';
   }
 
-  const normalized = xml
-    .replace(/>\s+</g, '><')
-    .trim();
+  // Tokenize into CDATA, comments, processing instructions, tags, and text nodes.
+  const tokenRegex = /<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<\/?[a-zA-Z0-9_:-]+(?:\s+(?:"[^"]*"|'[^']*'|[^'">])*)?\s*\/?>|[^<]+/g;
+  const rawTokens = xml.match(tokenRegex);
+  if (!rawTokens) {
+    return xml.trim();
+  }
 
-  // Keep inline <tag>text</tag> together, split adjacent tags onto new lines
-  const tokens = normalized.replace(/(>)(<)(\/*)/g, '$1\n$2$3').split('\n');
+  // Filter out pure inter-tag whitespace text nodes while preserving meaningful text & CDATA.
+  const tokens = rawTokens.filter((tok) => {
+    if (tok.startsWith('<')) return true;
+    return tok.trim().length > 0;
+  });
+
   const lines = [];
   let indent = 0;
 
   for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i].trim();
-    if (!token) continue;
+    const token = tokens[i];
 
-    // Closing tag decreases indent before printing (unless self-contained or <?xml?>)
+    // Keep inline <open>text</open> or <open><![CDATA[...]]></open> on a single line.
+    const isOpeningTag =
+      /^<[a-zA-Z0-9_:-]+(?:\s+(?:"[^"]*"|'[^']*'|[^'">])*)?>$/.test(token) &&
+      !token.endsWith('/>');
+    if (isOpeningTag && i + 2 < tokens.length) {
+      const next = tokens[i + 1];
+      const after = tokens[i + 2];
+      const openNameMatch = token.match(/^<([a-zA-Z0-9_:-]+)/);
+      const closeNameMatch = after.match(/^<\/([a-zA-Z0-9_:-]+)\s*>$/);
+      const isInlineContent =
+        next.startsWith('<![CDATA[') || !next.startsWith('<');
+      if (
+        openNameMatch &&
+        closeNameMatch &&
+        openNameMatch[1] === closeNameMatch[1] &&
+        isInlineContent
+      ) {
+        lines.push('  '.repeat(indent) + token + next + after);
+        i += 2;
+        continue;
+      }
+    }
+
     const isClosing = /^<\/[^>]+>$/.test(token);
-    const isSelfClosing = /\/>$/.test(token) || /^<\?.*\?>$/.test(token) || /^<!--.*-->$/.test(token);
-    const isInlinePair = /^<([a-zA-Z0-9_:-]+)(?:\s[^>]*)?>[^<]*<\/\1>$/.test(token);
+    const isSelfClosing =
+      /\/>$/.test(token) ||
+      /^<\?[\s\S]*\?>$/.test(token) ||
+      /^<!--[\s\S]*-->$/.test(token) ||
+      token.startsWith('<![CDATA[');
 
     if (isClosing) {
       indent = Math.max(0, indent - 1);
     }
 
-    lines.push('  '.repeat(indent) + token);
+    lines.push('  '.repeat(indent) + (token.startsWith('<') ? token : token.trim()));
 
-    if (!isClosing && !isSelfClosing && !isInlinePair && /^<[^?!][^>]*>$/.test(token)) {
+    if (isOpeningTag && !isSelfClosing) {
       indent += 1;
     }
   }
@@ -147,6 +180,15 @@ export function initXmlCodeEditor({
   let cmInstance = null;
   let suppressChangeEvent = false;
   let validateTimer = null;
+  let isSwitching = false;
+
+  const canvasOnlySelectors = [
+    '.history-controls button',
+    '.nav-controls button',
+    '.ha-btn-autolayout',
+    '.ha-btn-search',
+    '.ha-btn-toggle-properties'
+  ];
 
   // Initialize WordPress Core CodeMirror for XML syntax highlighting if available
   if (typeof window !== 'undefined' && window.wp && window.wp.codeEditor && settings.codeEditorSettings) {
@@ -246,10 +288,30 @@ export function initXmlCodeEditor({
     if (isXml && propWrapEl && !propWrapEl.classList.contains('collapsed')) {
       propWrapEl.classList.add('collapsed');
     }
+
+    // Actually disable canvas-only toolbar buttons while in XML mode
+    canvasOnlySelectors.forEach((sel) => {
+      wrap.querySelectorAll(sel).forEach((btn) => {
+        if (isXml) {
+          btn.dataset.haWasDisabled = btn.disabled ? '1' : '0';
+          btn.disabled = true;
+          btn.setAttribute('aria-disabled', 'true');
+        } else {
+          btn.disabled = btn.dataset.haWasDisabled === '1';
+          btn.removeAttribute('aria-disabled');
+          delete btn.dataset.haWasDisabled;
+        }
+      });
+    });
+
+    if (!isXml && typeof onUndoRedoUpdate === 'function') {
+      onUndoRedoUpdate();
+    }
   };
 
   const switchToXmlMode = async () => {
-    if (activeMode === 'xml') return true;
+    if (activeMode === 'xml' || isSwitching) return activeMode === 'xml';
+    isSwitching = true;
     try {
       const { xml } = await modeler.saveXML({ format: true });
       setValue(xml || '');
@@ -274,61 +336,68 @@ export function initXmlCodeEditor({
     } catch (err) {
       console.warn('[HA-BPMN] Failed to switch to XML mode:', err);
       return false;
+    } finally {
+      isSwitching = false;
     }
   };
 
   const switchToVisualMode = async () => {
-    if (activeMode === 'visual') return true;
-    const check = validateBpmnXmlClient(getValue(), i18n);
-    renderStatus(check);
-    if (!check.valid) {
-      return false;
-    }
-
-    // Make canvas visible BEFORE importXML/zoom so SVGMatrix never divides by 0x0 viewport
-    updateModeUi('visual');
+    if (activeMode === 'visual' || isSwitching) return activeMode === 'visual';
+    isSwitching = true;
     try {
-      modeler.get('canvas').resized();
-    } catch (_) {}
-
-    if (hasXmlEdits) {
-      try {
-        if (majorHistory) {
-          const { xml: prevXml } = await modeler.saveXML({ format: true });
-          majorHistory.past.push(prevXml);
-          majorHistory.future = [];
-        }
-        await modeler.importXML(check.xml);
-        const canvas = modeler.get('canvas');
-        canvas.resized();
-        if (!canvasEl || (canvasEl.clientWidth > 0 && canvasEl.clientHeight > 0)) {
-          canvas.zoom('fit-viewport', 'auto');
-        }
-        if (typeof syncXmlToForm === 'function') {
-          syncXmlToForm();
-        }
-        if (typeof onDirty === 'function') {
-          onDirty();
-        }
-        if (typeof onUndoRedoUpdate === 'function') {
-          onUndoRedoUpdate();
-        }
-      } catch (err) {
-        updateModeUi('xml');
-        if (cmInstance) {
-          cmInstance.refresh();
-        }
-        renderStatus({
-          valid: false,
-          error: (err && err.message) || i18n.importError || 'Failed to import BPMN diagram.'
-        });
+      const check = validateBpmnXmlClient(getValue(), i18n);
+      renderStatus(check);
+      if (!check.valid) {
         return false;
       }
-    }
 
-    hasXmlEdits = false;
-    activeMode = 'visual';
-    return true;
+      // Make canvas visible BEFORE importXML/zoom so SVGMatrix never divides by 0x0 viewport
+      updateModeUi('visual');
+      try {
+        modeler.get('canvas').resized();
+      } catch (_) {}
+
+      if (hasXmlEdits) {
+        try {
+          if (majorHistory) {
+            const { xml: prevXml } = await modeler.saveXML({ format: true });
+            majorHistory.past.push(prevXml);
+            majorHistory.future = [];
+          }
+          await modeler.importXML(check.xml);
+          const canvas = modeler.get('canvas');
+          canvas.resized();
+          if (!canvasEl || (canvasEl.clientWidth > 0 && canvasEl.clientHeight > 0)) {
+            canvas.zoom('fit-viewport', 'auto');
+          }
+          if (typeof syncXmlToForm === 'function') {
+            syncXmlToForm();
+          }
+          if (typeof onDirty === 'function') {
+            onDirty();
+          }
+          if (typeof onUndoRedoUpdate === 'function') {
+            onUndoRedoUpdate();
+          }
+        } catch (err) {
+          updateModeUi('xml');
+          if (cmInstance) {
+            cmInstance.refresh();
+          }
+          renderStatus({
+            valid: false,
+            error: (err && err.message) || i18n.importError || 'Failed to import BPMN diagram.'
+          });
+          return false;
+        }
+      }
+
+      hasXmlEdits = false;
+      activeMode = 'visual';
+      return true;
+    } finally {
+      isSwitching = false;
+    }
   };
 
   visualBtn.addEventListener('click', (e) => {

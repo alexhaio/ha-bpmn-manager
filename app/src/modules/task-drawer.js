@@ -7,6 +7,8 @@
  * @package HA_BPMN_Manager
  */
 
+import { escapeHtml } from './escape-html.js';
+
 function getTaskTypeLabels(i18n = {}) {
   const isDe = (document.documentElement.lang || 'de').startsWith('de');
   return {
@@ -46,15 +48,15 @@ export function initTaskDrawer(wrap, bpmnInstance, i18n = {}) {
     drawer.innerHTML = `
       <div class="ha-drawer-header">
         <div class="ha-drawer-meta">
-          <span class="ha-drawer-badge" data-role="type">${defaultBadgeText}</span>
+          <span class="ha-drawer-badge" data-role="type">${escapeHtml(defaultBadgeText)}</span>
           <span class="ha-drawer-role" data-role="lane" style="display:none;"></span>
         </div>
-        <button type="button" class="ha-drawer-close" aria-label="${closeLabel}">&times;</button>
+        <button type="button" class="ha-drawer-close" aria-label="${escapeHtml(closeLabel)}">&times;</button>
       </div>
       <h3 class="ha-drawer-title"></h3>
       <div class="ha-drawer-content">
         <div class="ha-drawer-section">
-          <h4>${headingText}</h4>
+          <h4>${escapeHtml(headingText)}</h4>
           <div class="ha-drawer-doc"></div>
         </div>
         <div class="ha-drawer-footer">
@@ -70,12 +72,15 @@ export function initTaskDrawer(wrap, bpmnInstance, i18n = {}) {
       closeDrawer();
     });
 
-    // Close on Escape
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && drawer.classList.contains('open')) {
-        closeDrawer();
-      }
-    });
+    // Close on Escape (bind once per wrap)
+    if (!wrap.__haTaskDrawerKeyHandler) {
+      wrap.__haTaskDrawerKeyHandler = (e) => {
+        if (e.key === 'Escape' && drawer.classList.contains('open')) {
+          closeDrawer();
+        }
+      };
+      document.addEventListener('keydown', wrap.__haTaskDrawerKeyHandler);
+    }
   }
 
   const closeDrawer = () => {
@@ -91,10 +96,10 @@ export function initTaskDrawer(wrap, bpmnInstance, i18n = {}) {
     const typeKey = bo.$type || 'bpmn:Task';
     const typeLabel = taskTypeLabels[typeKey] || i18n.activity || (isDe ? 'Aktivität' : 'Activity');
 
-    // Extract documentation text
+    // Extract documentation text across all documentation nodes
     let docText = '';
     if (Array.isArray(bo.documentation) && bo.documentation.length > 0) {
-      docText = bo.documentation[0]?.text || '';
+      docText = bo.documentation.map(d => (d && d.text) || '').filter(Boolean).join('\n\n');
     }
 
     // Determine parent lane or pool for responsibility
@@ -132,15 +137,11 @@ export function initTaskDrawer(wrap, bpmnInstance, i18n = {}) {
         .replace(/\\r\\n|\\n/g, '\n')
         .replace(/\r\n|\r/g, '\n');
 
-      const safeText = normalizedDoc
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/\n/g, '<br>');
+      const safeText = escapeHtml(normalizedDoc).replace(/\n/g, '<br>');
       docEl.innerHTML = safeText;
     } else {
       const emptyDocText = i18n.noDocumentation || (isDe ? 'Keine zusätzliche Beschreibung oder QM-Dokumentation für diesen Schritt hinterlegt.' : 'No additional instructions or QM documentation provided for this step.');
-      docEl.innerHTML = `<em>${emptyDocText}</em>`;
+      docEl.innerHTML = `<em>${escapeHtml(emptyDocText)}</em>`;
     }
 
     drawer.querySelector('.ha-drawer-id').textContent = `ID: ${element.id}`;
@@ -153,6 +154,17 @@ export function initTaskDrawer(wrap, bpmnInstance, i18n = {}) {
   try {
     const eventBus = bpmnInstance.get('eventBus');
     eventBus.on('element.click', (event) => {
+      // Pause Task Drawer while Token Simulation mode is active so clicking advances tokens cleanly
+      try {
+        const tokenSim = bpmnInstance.get('tokenSimulation', false);
+        if (tokenSim && typeof tokenSim.isActive === 'function' && tokenSim.isActive()) {
+          return;
+        }
+      } catch (_) {}
+      if (wrap.querySelector('.bts-toggle-mode.active, .bts-simulation-support.active')) {
+        return;
+      }
+
       const el = event.element;
       if (!el || el.id.startsWith('Process_') || el.type === 'bpmn:Process' || el.type === 'bpmn:SequenceFlow') {
         return;

@@ -17,6 +17,12 @@ if ( ! file_exists( $pot_file ) ) {
 	die( "POT file not found at $pot_file\n" );
 }
 
+$plugin_header = @file_get_contents( __DIR__ . '/../plugin/ha-bpmn-manager.php' );
+$plugin_ver    = '4.12.0';
+if ( is_string( $plugin_header ) && preg_match( "/define\(\s*'HA_BPMN_VERSION',\s*'([^']+)'\s*\);/", $plugin_header, $vm ) ) {
+	$plugin_ver = $vm[1];
+}
+
 // 1. Parse POT file
 function parse_pot_msgids( $file ) {
 	$content = file_get_contents( $file );
@@ -180,6 +186,16 @@ $de_translations = [
 	'Choose your company color code (Hex value) for the certificate frame and accent lines.' => 'Wähle deinen Unternehmens-Farbcode (Hex-Wert) für den Urkundenrahmen und Akzentlinien.',
 	'Certificate Preview (Live)' => 'Urkunden-Vorschau (Live)',
 	'Loading certificate module... Please wait a moment.' => 'Zertifikats-Modul wird geladen... Bitte einen kurzen Moment warten.',
+	'Use Image' => 'Bild verwenden',
+	'Sample User' => 'Max Mustermann',
+	'Computing semantic diff...' => 'Berechne semantischen Diff...',
+	'BPMN 2.0 Process Studio' => 'BPMN 2.0 Prozess-Studio',
+	'Official Seal Text (Optional)' => 'Offizieller Siegel-Text (Optional)',
+	'Custom embossed ring text around the dynamic vector medallion (when no seal image is set).' => 'Eigener geprägter Text im dynamischen Vektor-Medaillon (wenn kein Siegelbild hochgeladen ist).',
+	'e.g. CERTIFIED • BPMN 2.0 •' => 'z. B. ZERTIFIZIERT • BPMN 2.0 •',
+	'This diagram is password protected.' => 'Dieses Diagramm ist passwortgeschützt.',
+	'BPMN XML could not be encoded for storage. Previous diagram content was kept.' => 'BPMN-XML konnte nicht für die Speicherung kodiert werden. Der vorherige Diagramminhalt wurde beibehalten.',
+	'Submitted BPMN XML was invalid and rejected. Previous diagram content was kept.' => 'Das übermittelte BPMN-XML war ungültig und wurde verworfen. Der vorherige Diagramminhalt wurde beibehalten.',
 ];
 
 // Formal variations for de_DE_formal
@@ -307,7 +323,7 @@ foreach ( $po_files as $po_path ) {
 	$po_output .= "# Copyright (C) 2020-present Alexander Hacker\n";
 	$po_output .= "msgid \"\"\n";
 	$po_output .= "msgstr \"\"\n";
-	$po_output .= "\"Project-Id-Version: HA-BPMN-Manager 4.8.7\\n\"\n";
+	$po_output .= "\"Project-Id-Version: HA-BPMN-Manager {$plugin_ver}\\n\"\n";
 	$po_output .= "\"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ha-bpmn-manager\\n\"\n";
 	$po_output .= "\"POT-Creation-Date: 2026-11-09 17:44+0000\\n\"\n";
 	$po_output .= "\"PO-Revision-Date: 2026-11-09 17:44+0000\\n\"\n";
@@ -366,7 +382,7 @@ foreach ( $po_files as $po_path ) {
 	$php_output .= " * @package HA_BPMN_Manager\n";
 	$php_output .= " */\n\n";
 	$php_output .= "return [\n";
-	$php_output .= "\t'project-id-version' => 'HA-BPMN-Manager 4.8.7',\n";
+	$php_output .= "\t'project-id-version' => 'HA-BPMN-Manager {$plugin_ver}',\n";
 	$php_output .= "\t'report-msgid-bugs-to' => 'https://wordpress.org/support/plugin/ha-bpmn-manager',\n";
 	$php_output .= "\t'source-date' => '2026-11-09 17:44+0000',\n";
 	$php_output .= "\t'language' => '$locale',\n";

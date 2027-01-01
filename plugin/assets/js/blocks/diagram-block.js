@@ -31,15 +31,21 @@
       const [loading, setLoading] = useState(true);
 
       useEffect(() => {
+        let active = true;
         apiFetch({ path: '/ha-bpmn/v1/diagrams' })
           .then(list => {
+            if (!active) return;
             setDiagrams(list || []);
             setLoading(false);
           })
           .catch(err => {
+            if (!active) return;
             console.warn('[HA-BPMN Block] Could not fetch diagrams list:', err);
             setLoading(false);
           });
+        return () => {
+          active = false;
+        };
       }, []);
 
       const options = [

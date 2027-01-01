@@ -37,6 +37,12 @@ export function initStepTracker(wrap, bpmnInstance, i18n = {}) {
       const canvas = bpmnInstance.get('canvas');
       const overlays = bpmnInstance.get('overlays', false);
 
+      if (overlays && typeof overlays.remove === 'function') {
+        try {
+          overlays.remove({ type: 'ha-status-badge' });
+        } catch (_) {}
+      }
+
       elementRegistry.forEach(el => {
         if (!el.businessObject || el.type === 'bpmn:Process' || el.type === 'bpmn:SequenceFlow') {
           return;
@@ -45,26 +51,24 @@ export function initStepTracker(wrap, bpmnInstance, i18n = {}) {
         const id = (el.id || '').toLowerCase();
         const name = (el.businessObject.name || '').toLowerCase();
 
-        // Check Completed State
-        const isCompleted = completedList.some(item => item === id || (name && name === item));
-        if (isCompleted) {
-          canvas.addMarker(el.id, 'ha-step-completed');
-          if (overlays) {
-            overlays.add(el.id, 'ha-status-badge', {
-              position: { top: -8, right: -8 },
-              html: `<div class="ha-status-badge-completed" title="${completedLabel}">&check;</div>`
-            });
-          }
-        }
-
-        // Check Active State
         const isActive = activeList.some(item => item === id || (name && name === item));
+        const isCompleted = completedList.some(item => item === id || (name && name === item));
+
+        // Active state takes precedence over completed so badges never overlap.
         if (isActive) {
           canvas.addMarker(el.id, 'ha-step-active');
           if (overlays) {
             overlays.add(el.id, 'ha-status-badge', {
               position: { top: -8, right: -8 },
               html: `<div class="ha-status-badge-active" title="${activeLabel}"><span class="ha-pulse-dot"></span></div>`
+            });
+          }
+        } else if (isCompleted) {
+          canvas.addMarker(el.id, 'ha-step-completed');
+          if (overlays) {
+            overlays.add(el.id, 'ha-status-badge', {
+              position: { top: -8, right: -8 },
+              html: `<div class="ha-status-badge-completed" title="${completedLabel}">&check;</div>`
             });
           }
         }
@@ -74,6 +78,12 @@ export function initStepTracker(wrap, bpmnInstance, i18n = {}) {
     }
   };
 
-  // Run on initial load and after import
+  // Run on initial load and re-apply after future imports
   applyStatusMarkers();
+  try {
+    const eventBus = bpmnInstance.get('eventBus', false);
+    if (eventBus && typeof eventBus.on === 'function') {
+      eventBus.on('import.done', applyStatusMarkers);
+    }
+  } catch (_) {}
 }

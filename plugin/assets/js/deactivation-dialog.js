@@ -14,6 +14,29 @@
     let modalOverlay = null;
     let pendingDeactivateUrl = '';
 
+    function escHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function allowBasicInlineHtml(str) {
+        return escHtml(str)
+            .replace(/&lt;(\/?)(strong|em|b|i)&gt;/gi, '<$1$2>');
+    }
+
+    function isSafeHttpUrl(url) {
+        try {
+            const parsed = new URL(String(url), window.location.origin);
+            return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === window.location.origin;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function createModal() {
         const overlay = document.createElement('div');
         overlay.id = 'ha-bpmn-deactivate-modal-overlay';
@@ -29,13 +52,13 @@
                 <div class="ha-deactivate-header">
                     <h3 class="ha-deactivate-title" id="ha-bpmn-deactivate-modal-title">
                         <span class="ha-deactivate-title-icon">📐</span>
-                        <span>${config.i18n.modalTitle}</span>
+                        <span>${escHtml(config.i18n.modalTitle)}</span>
                     </h3>
-                    <button type="button" class="ha-deactivate-close" aria-label="${config.i18n.closeBtn}">✕</button>
+                    <button type="button" class="ha-deactivate-close" aria-label="${escHtml(config.i18n.closeBtn)}">✕</button>
                 </div>
                 <div class="ha-deactivate-body">
                     <p class="ha-deactivate-intro">
-                        ${config.i18n.introText}
+                        ${allowBasicInlineHtml(config.i18n.introText)}
                     </p>
 
                     <div class="ha-deactivate-options">
@@ -43,10 +66,10 @@
                             <input type="radio" name="ha_bpmn_uninstall_choice" value="0" ${currentVal !== '1' ? 'checked' : ''}>
                             <div class="ha-option-text">
                                 <div class="ha-option-head">
-                                    <span class="ha-option-title">${config.i18n.keepTitle}</span>
-                                    <span class="ha-option-badge ha-badge-safe">${config.i18n.recommendedBadge}</span>
+                                    <span class="ha-option-title">${escHtml(config.i18n.keepTitle)}</span>
+                                    <span class="ha-option-badge ha-badge-safe">${escHtml(config.i18n.recommendedBadge)}</span>
                                 </div>
-                                <div class="ha-option-desc">${config.i18n.keepDesc}</div>
+                                <div class="ha-option-desc">${escHtml(config.i18n.keepDesc)}</div>
                             </div>
                         </label>
 
@@ -54,22 +77,22 @@
                             <input type="radio" name="ha_bpmn_uninstall_choice" value="1" ${currentVal === '1' ? 'checked' : ''}>
                             <div class="ha-option-text">
                                 <div class="ha-option-head">
-                                    <span class="ha-option-title">${config.i18n.deleteTitle}</span>
-                                    <span class="ha-option-badge ha-badge-danger">${config.i18n.dangerBadge}</span>
+                                    <span class="ha-option-title">${escHtml(config.i18n.deleteTitle)}</span>
+                                    <span class="ha-option-badge ha-badge-danger">${escHtml(config.i18n.dangerBadge)}</span>
                                 </div>
-                                <div class="ha-option-desc">${config.i18n.deleteDesc}</div>
+                                <div class="ha-option-desc">${escHtml(config.i18n.deleteDesc)}</div>
                             </div>
                         </label>
                     </div>
 
                     <div class="ha-deactivate-notice">
-                        ${config.i18n.hintText}
+                        ${allowBasicInlineHtml(config.i18n.hintText)}
                     </div>
                 </div>
                 <div class="ha-deactivate-footer">
-                    <button type="button" class="button button-secondary ha-deactivate-btn-cancel">${config.i18n.cancelBtn}</button>
+                    <button type="button" class="button button-secondary ha-deactivate-btn-cancel">${escHtml(config.i18n.cancelBtn)}</button>
                     <button type="button" class="button button-primary ha-deactivate-btn-confirm">
-                        <span class="ha-btn-text">${config.i18n.confirmBtn}</span>
+                        <span class="ha-btn-text">${escHtml(config.i18n.confirmBtn)}</span>
                         <span class="ha-btn-spinner" style="display: none;">⏳</span>
                     </button>
                 </div>
@@ -134,14 +157,14 @@
             }
 
             function proceed() {
-                if (pendingDeactivateUrl) {
+                if (pendingDeactivateUrl && isSafeHttpUrl(pendingDeactivateUrl)) {
                     window.location.href = pendingDeactivateUrl;
                 } else {
                     closeModal();
                 }
             }
 
-            const fallbackTimer = setTimeout(proceed, 2500);
+            const fallbackTimer = setTimeout(proceed, 5000);
 
             const formData = new FormData();
             formData.append('action', config.action);
@@ -154,6 +177,9 @@
                 credentials: 'same-origin'
             })
             .then(function(res) {
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
                 return res.json();
             })
             .then(function() {

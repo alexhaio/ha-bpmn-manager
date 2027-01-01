@@ -32,26 +32,104 @@ function getElementTypeNames(i18n = {}, isDe = true) {
 }
 
 /**
+ * Sanitizes SVG markup on the client before inserting it into the printable handbook document.
+ *
+ * @param {string} rawSvg Raw SVG string.
+ * @return {string} Safe SVG markup or empty string.
+ */
+function sanitizeHandbookSvg(rawSvg) {
+  if (!rawSvg || typeof rawSvg !== 'string' || typeof DOMParser === 'undefined') {
+    return '';
+  }
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(rawSvg)) {
+    return '';
+  }
+  const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+  if (doc.querySelector('parsererror') || !doc.documentElement || doc.documentElement.localName !== 'svg') {
+    return '';
+  }
+
+  const allowedTags = new Set([
+    'svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
+    'text', 'tspan', 'textpath', 'defs', 'marker', 'clippath', 'mask', 'pattern',
+    'lineargradient', 'radialgradient', 'stop', 'title', 'desc', 'style', 'use', 'symbol', 'switch'
+  ]);
+  const uriAttrs = new Set(['href', 'xlink:href', 'src', 'action', 'formaction', 'data']);
+  const urlProps = new Set(['fill', 'stroke', 'marker-start', 'marker-mid', 'marker-end', 'clip-path', 'mask', 'filter']);
+
+  const sanitizeCss = (css) => String(css || '')
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/expression\s*\([^)]*\)/gi, '')
+    .replace(/-moz-binding\s*:[^;]*;?/gi, '')
+    .replace(/(?:javascript|vbscript|data)\s*:/gi, '')
+    .replace(/url\s*\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (_, __, target) =>
+      String(target).trim().startsWith('#') ? `url(${String(target).trim()})` : 'none'
+    );
+
+  const nodes = Array.from(doc.querySelectorAll('*'));
+  nodes.forEach((node) => {
+    if (!node.parentNode) return;
+    const tag = (node.localName || '').toLowerCase();
+    if (!allowedTags.has(tag)) {
+      node.parentNode.removeChild(node);
+      return;
+    }
+    if (tag === 'style') {
+      node.textContent = sanitizeCss(node.textContent);
+    }
+    Array.from(node.attributes).forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      const val = (attr.value || '').trim();
+      if (name.startsWith('on')) {
+        node.removeAttribute(attr.name);
+        return;
+      }
+      if (uriAttrs.has(name) && !val.startsWith('#')) {
+        node.removeAttribute(attr.name);
+        return;
+      }
+      if (urlProps.has(name) && /url\s*\(/i.test(val)) {
+        node.setAttribute(attr.name, sanitizeCss(val));
+        return;
+      }
+      if (name === 'style') {
+        node.setAttribute(attr.name, sanitizeCss(val));
+      }
+    });
+  });
+
+  return new XMLSerializer().serializeToString(doc.documentElement);
+}
+
+/**
  * Generates and opens a print-ready QM handbook for the given modeler instance.
  *
  * @param {Object} bpmnInstance Modeler or NavigatedViewer instance.
  * @param {string} title Diagram title.
  * @param {Object} [i18n={}] Localized string overrides from bpmnSettings.
+ * @param {HTMLElement} [canvasEl=null] Optional canvas element for DOM SVG fallback.
  */
-export async function openQmHandbook(bpmnInstance, title = 'Prozessdokumentation', i18n = {}) {
+export async function openQmHandbook(bpmnInstance, title = 'Prozessdokumentation', i18n = {}, canvasEl = null) {
   const i18nObj = (i18n && typeof i18n === 'object') ? i18n : {};
   const isDe = (typeof document !== 'undefined' && document.documentElement && (document.documentElement.lang || 'de').startsWith('de'));
   const typeNames = getElementTypeNames(i18nObj, isDe);
 
-  let svgContent = '';
+  let rawSvg = '';
   try {
     if (bpmnInstance && typeof bpmnInstance.saveSVG === 'function') {
       const res = await bpmnInstance.saveSVG();
-      svgContent = res.svg;
+      rawSvg = res.svg || '';
     }
   } catch (e) {
     console.warn('[HA-BPMN] Handbook SVG export fallback:', e);
   }
+  if (!rawSvg && canvasEl && typeof canvasEl.querySelector === 'function') {
+    const svgEl = canvasEl.querySelector('.djs-container > svg') || canvasEl.querySelector('svg');
+    if (svgEl && typeof XMLSerializer !== 'undefined') {
+      rawSvg = new XMLSerializer().serializeToString(svgEl);
+    }
+  }
+  const svgContent = sanitizeHandbookSvg(rawSvg);
 
   // Extract steps from element registry
   const elementRegistry = (bpmnInstance && typeof bpmnInstance.get === 'function') ? bpmnInstance.get('elementRegistry') : null;
@@ -67,10 +145,10 @@ export async function openQmHandbook(bpmnInstance, title = 'Prozessdokumentation
       const typeLabel = typeNames[el.type] || el.type.replace('bpmn:', '');
       const name = bo.name || i18nObj.unnamedStep || (isDe ? '(Ohne Bezeichnung)' : '(Unnamed)');
       
-      // Documentation
+      // Documentation (join all entries)
       let doc = '';
       if (Array.isArray(bo.documentation) && bo.documentation.length > 0) {
-        doc = bo.documentation[0]?.text || '';
+        doc = bo.documentation.map(d => (d && d.text) || '').filter(Boolean).join('\n\n');
       }
 
       // Determine parent lane
@@ -135,6 +213,9 @@ export async function openQmHandbook(bpmnInstance, title = 'Prozessdokumentation
     }
     return;
   }
+  try {
+    printWindow.opener = null;
+  } catch (_) {}
 
   const handbookTitle = i18nObj.qmHandbookTitle || (isDe ? 'Qualitätsmanagement-Handbuch' : 'Quality Management Handbook');
   const handbookSubtitle = i18nObj.qmHandbookSubtitle || (isDe ? 'Standard-Prozessdokumentation nach BPMN 2.0 Spezifikation' : 'Standard process documentation compliant with BPMN 2.0 specification');
@@ -282,7 +363,7 @@ export async function openQmHandbook(bpmnInstance, title = 'Prozessdokumentation
 </head>
 <body>
   <div class="print-bar">
-    <button class="btn-print" onclick="window.print()">${escapeHtml(printPdfLabel)}</button>
+    <button type="button" class="btn-print" id="ha-handbook-print-btn">${escapeHtml(printPdfLabel)}</button>
   </div>
   <div class="handbook-header">
     <div>
@@ -325,4 +406,10 @@ export async function openQmHandbook(bpmnInstance, title = 'Prozessdokumentation
 </html>`);
 
   printWindow.document.close();
+  try {
+    const printBtn = printWindow.document.getElementById('ha-handbook-print-btn');
+    if (printBtn) {
+      printBtn.addEventListener('click', () => printWindow.print());
+    }
+  } catch (_) {}
 }

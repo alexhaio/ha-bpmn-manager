@@ -2,10 +2,10 @@
 # Copyright (C) 2020-present Alexander Hacker
 msgid ""
 msgstr ""
-"Project-Id-Version: HA-BPMN-Manager 4.8.7\n"
+"Project-Id-Version: HA-BPMN-Manager 4.12.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ha-bpmn-manager\n"
-"POT-Creation-Date: 2026-11-09 17:44+0000\n"
-"PO-Revision-Date: 2026-11-09 17:44+0000\n"
+"POT-Creation-Date: 2027-01-01 17:00+0000\n"
+"PO-Revision-Date: 2027-01-01 17:00+0000\n"
 "Last-Translator: Alexander Hacker <alex@seo-hacker.de>\n"
 "Language-Team: de_DE_formal\n"
 "Language: de_DE_formal\n"
@@ -13,7 +13,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: HA-BPMN-Manager i18n Toolkit\n"
-""
 
 msgid "Continue in BPMN Studio ▶"
 msgstr "Im BPMN-Studio fortsetzen ▶"
@@ -1067,4 +1066,31 @@ msgstr "Das Root-Element muss <bpmn:definitions> sein."
 
 msgid "Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode."
 msgstr "Speichern nicht möglich: Der XML-Code enthält Syntaxfehler. Bitte korrigieren oder zurück in den visuellen Modus wechseln."
+
+msgid "Use Image"
+msgstr "Bild verwenden"
+
+msgid "Sample User"
+msgstr "Max Mustermann"
+
+msgid "Computing semantic diff..."
+msgstr "Berechne semantischen Diff..."
+
+msgid "BPMN 2.0 Process Studio"
+msgstr "BPMN 2.0 Prozess-Studio"
+
+msgid "Official Seal Text (Optional)"
+msgstr "Offizieller Siegel-Text (Optional)"
+
+msgid "Custom embossed ring text around the dynamic vector medallion (when no seal image is set)."
+msgstr "Eigener geprägter Text im dynamischen Vektor-Medaillon (wenn kein Siegelbild hochgeladen ist)."
+
+msgid "e.g. CERTIFIED • BPMN 2.0 •"
+msgstr "z. B. ZERTIFIZIERT • BPMN 2.0 •"
+
+msgid "BPMN XML could not be encoded for storage. Previous diagram content was kept."
+msgstr "BPMN-XML konnte nicht für die Speicherung kodiert werden. Der vorherige Diagramminhalt wurde beibehalten."
+
+msgid "Submitted BPMN XML was invalid and rejected. Previous diagram content was kept."
+msgstr "Das übermittelte BPMN-XML war ungültig und wurde verworfen. Der vorherige Diagramminhalt wurde beibehalten."
 

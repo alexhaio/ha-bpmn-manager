@@ -7,9 +7,9 @@
  */
 
 return [
-	'project-id-version' => 'HA-BPMN-Manager 4.11.0',
+	'project-id-version' => 'HA-BPMN-Manager 4.12.0',
 	'report-msgid-bugs-to' => 'https://wordpress.org/support/plugin/ha-bpmn-manager',
-	'source-date' => '2026-12-07 10:31+0000',
+	'source-date' => '2027-01-01 17:00+0000',
 	'language' => 'de_DE',
 	'messages' => [
 		'Continue in BPMN Studio ▶' => 'Im BPMN-Studio fortsetzen ▶',
@@ -363,5 +363,14 @@ return [
 		'Invalid XML syntax.' => 'Ungültige XML-Syntax.',
 		'Root element must be <bpmn:definitions>.' => 'Das Root-Element muss <bpmn:definitions> sein.',
 		'Cannot save: the XML code contains syntax errors. Please fix them or switch back to Visual mode.' => 'Speichern nicht möglich: Der XML-Code enthält Syntaxfehler. Bitte korrigieren oder zurück in den visuellen Modus wechseln.',
+		'Use Image' => 'Bild verwenden',
+		'Sample User' => 'Max Mustermann',
+		'Computing semantic diff...' => 'Berechne semantischen Diff...',
+		'BPMN 2.0 Process Studio' => 'BPMN 2.0 Prozess-Studio',
+		'Official Seal Text (Optional)' => 'Offizieller Siegel-Text (Optional)',
+		'Custom embossed ring text around the dynamic vector medallion (when no seal image is set).' => 'Eigener geprägter Text im dynamischen Vektor-Medaillon (wenn kein Siegelbild hochgeladen ist).',
+		'e.g. CERTIFIED • BPMN 2.0 •' => 'z. B. ZERTIFIZIERT • BPMN 2.0 •',
+		'BPMN XML could not be encoded for storage. Previous diagram content was kept.' => 'BPMN-XML konnte nicht für die Speicherung kodiert werden. Der vorherige Diagramminhalt wurde beibehalten.',
+		'Submitted BPMN XML was invalid and rejected. Previous diagram content was kept.' => 'Das übermittelte BPMN-XML war ungültig und wurde verworfen. Der vorherige Diagramminhalt wurde beibehalten.',
 	],
 ];

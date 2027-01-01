@@ -416,9 +416,55 @@
 /* ==========================================================================
    Static SVG Mode
    ========================================================================== */
+.ha-bpmn-static-wrap {
+    width: 100%;
+    overflow: auto;
+    display: flex;
+    align-items: safe center;
+    justify-content: safe center;
+    background: #fafafa;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
 .ha-bpmn-static-wrap svg {
     max-width: 100%;
     height: auto;
     display: block;
+}
+
+/* ==========================================================================
+   Responsive Frontend Breakpoints
+   ========================================================================== */
+@media (max-width: 782px) {
+    .ha-bpmn-viewer-controls {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px;
+    }
+
+    .ha-bpmn-viewer-controls .btn-group {
+        flex-wrap: wrap;
+    }
+
+    .ha-bpmn-task-drawer {
+        width: 100%;
+        right: -100%;
+    }
+}
+
+@media (max-width: 560px) {
+    .ha-search-input {
+        width: 130px;
+    }
+
+    .ha-bpmn-btn,
+    .ha-bpmn-viewer-wrap .ha-bpmn-viewer-controls button,
+    .ha-bpmn-viewer-wrap .ha-bpmn-viewer-controls .button {
+        padding: 0 8px !important;
+        font-size: 11px !important;
+    }
 }
 
